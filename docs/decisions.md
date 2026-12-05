@@ -253,3 +253,9 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **Why:** one shared thread showed meeting A's messages under meeting B and sent them to the backend as history for B's questions.
 - **Alternatives:** clear the chat on every navigation (loses the conversation when you open a citation); label each message with its meeting (still mixes history).
 - **Limits:** conversations live in memory only, so a page reload clears them all; a scope that is never reset or deleted keeps its messages until reload.
+
+## Grounded flag on the insights path
+- **What:** an answer from the insights route (summary, decisions, action items, risks) that is not "not found" counts as grounded even when it has no `[Sn]` citation. The RAG route is unchanged: no valid citation still means ungrounded.
+- **Why:** "Summarize the meeting" showed the "may not be fully supported" warning although it was written from the stored summary, which has no transcript line to cite.
+- **Alternatives:** cite the summary against some transcript line (a chip that points nowhere useful); only soften the warning text in the UI.
+- **Limits:** on this route the flag no longer proves that a transcript line backs each sentence; the notes themselves come from the extraction step, whose own grounding check is the only guard.

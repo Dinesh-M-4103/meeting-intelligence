@@ -2,7 +2,7 @@
 
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.errors import AppError
 from app.rag import prompts
@@ -84,6 +84,9 @@ def answer_question(
             text = _generate(deps, decision, notes, standalone, usage)
             outcome = _validate(text, notes.sources, deps)
             if not outcome.not_found:
+                # The notes (summary, decisions, ...) were extracted from the transcript, and the
+                # summary has no transcript line to cite, so a missing citation is not a warning.
+                outcome = replace(outcome, grounded=True)
                 return _respond(outcome, standalone, decision, notes, usage, started)
             reason = f"{decision.reason}; insights had no answer, used rag"
         else:

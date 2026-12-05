@@ -329,6 +329,34 @@ def test_smalltalk_gets_a_canned_reply_without_any_llm_call(
 # --- insights path --------------------------------------------------------------------
 
 
+def test_a_summary_answer_without_citations_is_grounded_on_the_insights_path(
+    ingested: Ingested,
+) -> None:
+    deps, _ = ingested
+
+    response, llm = _ask(
+        deps,
+        ["Sprint 48 was planned at 36 points and SSO goes first."],
+        question="Summarize the meeting",
+    )
+
+    assert [c.task for c in llm.calls] == ["answer_insights"]
+    assert response.trace.route == "insights"
+    assert response.citations == []
+    assert response.grounded and not response.not_found
+
+
+def test_the_same_answer_without_citations_is_still_ungrounded_on_the_rag_path(
+    ingested: Ingested,
+) -> None:
+    deps, _ = ingested
+
+    response, _ = _ask(deps, ["Marcus writes it up."])
+
+    assert response.trace.route == "rag"
+    assert response.grounded is False
+
+
 def test_the_insights_path_builds_sources_from_item_timestamps(ingested: Ingested) -> None:
     deps, detail = ingested
 
