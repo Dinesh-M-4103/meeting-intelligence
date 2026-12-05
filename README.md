@@ -1,55 +1,107 @@
-# meeting-intelligence
-
 <!-- DRAFT: review -->
+# Meeting Intelligence
+
+A conversational assistant for meeting transcripts: upload a transcript, get a summary, decisions, action items and risks, and ask questions that are answered with citations to the exact transcript line.
+
+> Work in progress – Docker setup, evaluation and full design notes coming next.
+
+## Features
+
+- Upload a `.txt` transcript (speaker labels and timestamps).
+- Extracted insights: summary, decisions, action items (owner, due date), risks and open questions, topics.
+- Chat over one meeting or all meetings; every answer cites speaker and timestamp, and a citation jumps to that line in the transcript.
+- "Not found" answer when the transcripts do not contain the answer.
+- Dark mode.
+
+## Tech stack
+
+| Part | Technology |
+|---|---|
+| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router; Vitest + React Testing Library |
+| Backend | Python 3.12, FastAPI, Pydantic v2; pytest, ruff |
+| Embeddings | `all-MiniLM-L6-v2` (sentence-transformers, runs locally on CPU) |
+| LLM | Google Gemini through `google-genai` (default model `gemini-3.5-flash-lite`) |
+| Vector database | Chroma (local, persistent) |
+| Storage | SQLite |
+
 ## Run locally
 
-You need Python 3.12, Node 20+ and a Gemini API key (free tier, from https://aistudio.google.com/).
+Requirements: Python 3.12, Node.js 20.19 or newer, and a Gemini API key from https://aistudio.google.com/.
 
 ### Backend (http://localhost:8000)
 
 ```bash
 cd backend
 python -m venv .venv
-# Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
+.venv\Scripts\activate                # macOS/Linux: source .venv/bin/activate
 python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -r requirements.txt
-cp .env.example .env          # then set GEMINI_API_KEY (and GEMINI_MODEL if you want another model)
+copy .env.example .env                # macOS/Linux: cp .env.example .env
+# edit .env and set GEMINI_API_KEY
 python -m uvicorn app.main:app --reload
 ```
 
-On start-up the server loads the embedding model (about 90 MB, downloaded from Hugging Face the
-first time) and then serves `GET /api/health`. Meetings are stored in `backend/data/`.
-
-Checks: `python -m pytest` · `python -m ruff check .` · `python -m ruff format .`
-Optional tests that use the real models (need the key and a network): `python -m pytest -m model`
-and `python -m pytest -m llm -s`.
+The server loads the embedding model at start-up (about 90 MB, downloaded the first time), then `GET /api/health` returns `ok`. Data is stored in `backend/data/`. Interactive API docs: http://localhost:8000/docs
 
 ### Frontend (http://localhost:5173)
 
 ```bash
 cd frontend
 npm install
-cp .env.example .env          # VITE_USE_MOCK=false uses the real backend, true uses built-in sample data
+copy .env.example .env                # macOS/Linux: cp .env.example .env
 npm run dev
 ```
 
-Checks: `npm run lint` · `npm run test` · `npm run build`
+`.env` contains `VITE_USE_MOCK=false` and `VITE_API_URL=http://localhost:8000`. Open the app at exactly `http://localhost:5173`; the backend only allows that origin by default (`CORS_ORIGINS`).
 
-### Try it
+### Mock mode
 
-Open http://localhost:5173, upload a transcript from `samples/` (a `.txt` file with lines like
-`[00:01:23] Speaker: text`), then ask a question such as "What was decided?" or "Who owns PLAT-412?".
+Set `VITE_USE_MOCK=true` in `frontend/.env` and restart `npm run dev` to run the UI with built-in sample data, without the backend.
 
-### API
+## Run tests
 
-| Endpoint | Purpose |
-|---|---|
-| `GET /api/health` | readiness: model loaded, database reachable |
-| `GET /api/meetings` | list meetings, newest first |
-| `POST /api/meetings` | upload a `.txt` transcript (multipart field `file`, max 2 MB) |
-| `GET /api/meetings/{id}` | one meeting with transcript and insights |
-| `DELETE /api/meetings/{id}` | delete a meeting and its indexed chunks |
-| `POST /api/chat` | ask a question; returns the answer, citations and a trace |
+```bash
+cd backend
+python -m pytest                      # uses fakes: no network, no model download
+python -m ruff check .
+python -m ruff format --check .
 
-Interactive docs: http://localhost:8000/docs
-<!-- /DRAFT -->
+cd frontend
+npm run test
+npm run lint
+npm run build                         # also type-checks
+```
+
+Optional backend tests that use the real models: `python -m pytest -m model` (downloads MiniLM) and `python -m pytest -m llm -s` (needs `GEMINI_API_KEY`).
+
+## Transcript format
+
+One line per utterance: `[HH:MM:SS] Speaker: text` (or `[MM:SS]`). Lines without a timestamp continue the previous utterance. An optional first line `Title: ...` sets the meeting title; otherwise the file name is used. Only `.txt` files up to 2 MB are accepted.
+
+```text
+[00:00:08] Priya: Okay, let's get started. Today is Wednesday, December 2nd.
+[00:00:41] Marcus: The miss was mostly SSO. PLAT-412 rolled over.
+```
+
+Three sample meetings are in [`samples/`](samples/): `sprint-planning.txt`, `incident-postmortem.txt` and `product-launch-sync.txt`.
+
+## Project structure
+
+```text
+frontend/             React app
+  src/app/            App and routes
+  src/pages/          one file per route
+  src/features/       meetings, upload, chat, insights, transcript, welcome
+  src/components/     layout and ui components
+  src/api/            API client, types, mock
+  src/lib/            pure helpers
+backend/              FastAPI app
+  app/api/            HTTP routes
+  app/ingest/         transcript parser and chunker
+  app/rag/            embeddings, vector store, LLM, prompts, insights, ingestion, question answering
+  app/db/             SQLite repository
+  tests/
+samples/              sample meeting transcripts
+docs/decisions.md     log of technical decisions
+CLAUDE.md             project guide and API contract
+```
