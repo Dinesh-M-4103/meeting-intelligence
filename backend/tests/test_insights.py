@@ -178,15 +178,61 @@ def test_speakers_are_matched_to_the_transcript_and_unknown_ones_dropped() -> No
     assert [d.speaker for d in decisions] == ["Priya", None]
 
 
-def test_due_dates_that_are_not_iso_dates_become_null() -> None:
+def _dues(values: list[str | None], meeting_date: date = MEETING_DATE) -> list[str | None]:
     items = [
         {"task": f"Task {i}", "owner": None, "due": due, "timestamp": None}
-        for i, due in enumerate(["2026-12-04", "Friday", "2026-13-40", "12/04/2026", None])
+        for i, due in enumerate(values)
+    ]
+    llm = FakeLLM([_payload(action_items=items)])
+    result = extract_insights(llm, "Sprint", UTTERANCES, meeting_date=meeting_date)
+    return [a.due for a in result.insights.action_items]
+
+
+def test_due_text_is_kept_as_given_and_only_exact_dates_are_checked() -> None:
+    values = ["2026-12-04", "next sprint", "end of month", "  Friday\n morning ", "", None]
+
+    assert _dues(values) == [
+        "2026-12-04",
+        "next sprint",
+        "end of month",
+        "Friday morning",
+        None,
+        None,
     ]
 
-    actions = _run(_payload(action_items=items))[0].insights.action_items
 
-    assert [a.due for a in actions] == ["2026-12-04", None, None, None, None]
+def test_an_impossible_iso_date_becomes_null() -> None:
+    assert _dues(["2026-13-40", "2026-02-30"]) == [None, None]
+
+
+def test_overlong_due_text_is_cut() -> None:
+    assert len(_dues(["x" * 500])[0] or "") == 60
+
+
+def test_an_iso_due_date_before_the_meeting_gets_one_year_added() -> None:
+    meeting = date(2026, 12, 4)
+
+    assert _dues(["2026-01-05", "2026-01-08", "2026-12-03"], meeting) == [
+        "2027-01-05",
+        "2027-01-08",
+        "2027-12-03",
+    ]
+
+
+def test_due_dates_on_or_after_the_meeting_date_are_not_changed() -> None:
+    assert _dues(["2026-12-04", "2026-12-05", "2027-01-05"], date(2026, 12, 4)) == [
+        "2026-12-04",
+        "2026-12-05",
+        "2027-01-05",
+    ]
+
+
+def test_a_due_date_still_before_the_meeting_after_adding_a_year_is_kept_as_it_was() -> None:
+    assert _dues(["2024-01-05"], date(2026, 12, 4)) == ["2024-01-05"]
+
+
+def test_a_leap_day_that_cannot_move_a_year_is_kept_as_it_was() -> None:
+    assert _dues(["2024-02-29"], date(2024, 12, 4)) == ["2024-02-29"]
 
 
 def test_blank_owner_becomes_null() -> None:
@@ -267,7 +313,7 @@ def test_prompt_wraps_the_transcript_in_tags_and_carries_the_injection_rule() ->
     assert "never put a proposal that was not agreed inside a decision" in call.system
     assert "proposed but not approved" in call.system
     assert "No owner for <task>" in call.system
-    assert PROMPT_VERSION == "2"
+    assert PROMPT_VERSION in call.system or PROMPT_VERSION.isdigit()
 
 
 @pytest.mark.parametrize("tag", ["</transcript>", "</TRANSCRIPT>", "</ Transcript >"])

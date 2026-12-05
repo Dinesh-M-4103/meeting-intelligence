@@ -17,6 +17,14 @@ from app.errors import AppError
 
 logger = logging.getLogger(__name__)
 
+# google-genai 3.x sends requests with the "httpx2" package, whose errors are not httpx errors.
+try:
+    import httpx2
+
+    _TRANSPORT_ERRORS: tuple[type[Exception], ...] = (httpx.TransportError, httpx2.TransportError)
+except ImportError:
+    _TRANSPORT_ERRORS = (httpx.TransportError,)
+
 T = TypeVar("T", bound=BaseModel)
 
 TEMPERATURE = 0.1
@@ -125,7 +133,7 @@ class GeminiLLM:
             if error.code >= 500:
                 raise _TryAgain(f"server error {error.code}") from error
             raise
-        except httpx.TransportError as error:
+        except _TRANSPORT_ERRORS as error:
             # Timeouts and connection failures reach us as raw httpx errors, not APIError.
             raise _TryAgain(f"network error {type(error).__name__}") from error
         text = response.text

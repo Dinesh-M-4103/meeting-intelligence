@@ -1,10 +1,12 @@
 import json
+import logging
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from app.logging import configure_logging
 from app.main import create_app
 
 
@@ -48,3 +50,11 @@ def test_unexpected_error_logs_the_stack_trace_but_not_to_the_client(
     assert "kaboom" not in response.text
     request_line = next(line for line in lines if line["msg"] == "request")
     assert request_line["status"] == 500
+
+
+def test_sdk_request_chatter_is_silenced_but_app_logs_stay() -> None:
+    configure_logging("INFO")
+
+    for name in ("google_genai", "httpx", "httpx2"):
+        assert logging.getLogger(name).getEffectiveLevel() == logging.WARNING
+    assert logging.getLogger("app.rag.llm").getEffectiveLevel() == logging.INFO

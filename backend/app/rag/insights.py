@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 MAX_SNAP_SECONDS = 30
 MAX_TOPICS = 6
+MAX_DUE_CHARS = 60
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _NON_WORD = re.compile(r"[\W_]+")
 
@@ -80,9 +81,8 @@ def extract_insights(
             f"is {max_chars:,}). Split it into shorter meetings and upload them separately.",
             413,
         )
-    prompt = prompts.build_extract_insights_prompt(
-        title, (meeting_date or date.today()).isoformat(), transcript
-    )
+    reference_date = meeting_date or date.today()
+    prompt = prompts.build_extract_insights_prompt(title, reference_date.isoformat(), transcript)
     try:
         extraction = llm.generate_json(
             prompts.EXTRACT_INSIGHTS_SYSTEM, prompt, _Extraction, task="extract_insights"
@@ -93,14 +93,16 @@ def extract_insights(
             extra={"code": error.code, "prompt_version": prompts.PROMPT_VERSION},
         )
         return InsightsResult(_empty(), "Insights could not be generated for this meeting.")
-    return InsightsResult(_ground(extraction, utterances))
+    return InsightsResult(_ground(extraction, utterances, reference_date))
 
 
 def _empty() -> Insights:
     return Insights(summary="", decisions=[], action_items=[], risks=[], topics=[])
 
 
-def _ground(extraction: _Extraction, utterances: Sequence[Utterance]) -> Insights:
+def _ground(
+    extraction: _Extraction, utterances: Sequence[Utterance], meeting_date: date
+) -> Insights:
     grounder = _Grounder(utterances)
     decisions = _dedupe(
         (
@@ -129,7 +131,7 @@ def _ground(extraction: _Extraction, utterances: Sequence[Utterance]) -> Insight
             ActionItem(
                 task=_clean(a.task),
                 owner=_clean(a.owner or "") or None,
-                due=_valid_due(a.due),
+                due=_due(a.due, meeting_date),
                 timestamp=grounder.timestamp(a.timestamp),
             )
             for a in extraction.action_items
@@ -197,15 +199,29 @@ def _dedupe[T](items, text_of) -> list[T]:
     return kept
 
 
-def _valid_due(value: str | None) -> str | None:
-    """Only a real ISO date is kept: the UI formats it as a date."""
-    if not value or not _ISO_DATE.match(value.strip()):
+def _due(value: str | None, meeting_date: date) -> str | None:
+    """The due text as the model gave it; an exact date is checked against the meeting date.
+
+    Models often pick the wrong year for dates after New Year ("January 5th" in a December
+    meeting becomes last January). An ISO date before the meeting date gets one year added; if
+    it is still before the meeting, it is left as it was.
+    """
+    if not value or not value.strip():
         return None
+    text = _clean(value)[:MAX_DUE_CHARS]
+    if not _ISO_DATE.match(text):
+        return text
     try:
-        date.fromisoformat(value.strip())
+        due = date.fromisoformat(text)
     except ValueError:
         return None
-    return value.strip()
+    if due >= meeting_date:
+        return text
+    try:
+        next_year = due.replace(year=due.year + 1)
+    except ValueError:  # 29 February
+        return text
+    return next_year.isoformat() if next_year >= meeting_date else text
 
 
 def _topics(topics: list[str]) -> list[str]:

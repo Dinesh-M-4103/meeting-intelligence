@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     chunk_max_chars: int = Field(default=800, gt=0)
     chunk_overlap_turns: int = Field(default=1, ge=0)
     top_k: int = Field(default=5, gt=0)
-    min_relevance: float = Field(default=0.3, ge=0, le=1)
+    min_relevance: float = Field(default=0.22, ge=0, le=1)
 
     max_upload_mb: int = Field(default=2, gt=0)
     max_question_chars: int = Field(default=1000, gt=0)

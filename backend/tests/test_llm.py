@@ -185,3 +185,14 @@ def test_timeouts_and_connection_errors_are_retried_then_map_to_llm_unavailable(
     with pytest.raises(AppError) as error:
         llm.generate_text("s", "p", task="t")
     assert (error.value.code, error.value.status) == ("llm_unavailable", 502)
+
+
+def test_errors_from_the_sdks_own_http_client_are_retried_too() -> None:
+    import httpx2
+
+    llm, models, _ = _llm(
+        [httpx2.ReadTimeout("slow"), httpx2.ConnectError("down"), _response("ok")]
+    )
+
+    assert llm.generate_text("s", "p", task="t").text == "ok"
+    assert models.calls == 3

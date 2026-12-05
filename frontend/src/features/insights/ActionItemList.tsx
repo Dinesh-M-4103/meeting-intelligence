@@ -1,14 +1,11 @@
 import type { ActionItem } from '@/api'
 import { Badge } from '@/components/ui/Badge'
 import { TimestampButton } from '@/features/insights/TimestampButton'
+import { formatDue } from '@/lib/formatDue'
 
 type ActionItemListProps = {
   items: ActionItem[]
   onOpenTimestamp: (seconds: number) => void
-}
-
-function formatDue(due: string): string {
-  return new Date(`${due}T00:00:00`).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 export function ActionItemList({ items, onOpenTimestamp }: ActionItemListProps) {

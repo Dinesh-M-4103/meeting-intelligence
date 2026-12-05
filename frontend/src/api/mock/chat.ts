@@ -52,6 +52,15 @@ function standaloneQuestion({ question, history }: ChatRequest): string {
   return lastQuestion ? `${lastQuestion.content} – ${question}` : question
 }
 
+const MOCK_TRACE = {
+  route: 'rag' as const,
+  routeReason: 'default',
+  topSimilarity: null,
+  promptVersion: 'mock',
+  promptTokens: 0,
+  outputTokens: 0,
+}
+
 /**
  * Mock of POST /api/chat. Answers from keyword matches with 1–3 citations, or notFound when nothing matches.
  * Test triggers: "simulate error" fails with a 502; "simulate ungrounded" returns an answer with
@@ -70,11 +79,11 @@ export async function askQuestion(request: ChatRequest): Promise<ChatResponse> {
   const base = { grounded: true, standaloneQuestion: standaloneQuestion(request) }
 
   if (hits.length === 0 && !ungrounded) {
-    const trace = { retrievalMs, llmMs: 0, totalMs: retrievalMs, chunksConsidered }
+    const trace = { ...MOCK_TRACE, retrievalMs, llmMs: 0, totalMs: retrievalMs, chunksConsidered }
     return { ...base, answer: NOT_FOUND_ANSWER, citations: [], notFound: true, trace }
   }
   const llmMs = 350 + ((request.question.length * 7) % 400)
-  const trace = { retrievalMs, llmMs, totalMs: retrievalMs + llmMs, chunksConsidered }
+  const trace = { ...MOCK_TRACE, retrievalMs, llmMs, totalMs: retrievalMs + llmMs, chunksConsidered }
   if (ungrounded) {
     return { ...base, answer: UNGROUNDED_ANSWER, citations: [], grounded: false, notFound: false, trace }
   }

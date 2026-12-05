@@ -52,6 +52,7 @@ type Meeting = { id: string; title: string; createdAt: string; durationS: number
 type Utterance = { idx: number; speaker: string; startS: number; text: string };
 type Decision = { text: string; timestamp: string | null; speaker: string | null };
 type ActionItem = { task: string; owner: string | null; due: string | null; timestamp: string | null };
+// due: YYYY-MM-DD when the meeting gave an exact date, otherwise the meeting's own words ("next sprint")
 type Risk = { text: string; speaker: string | null; timestamp: string | null };  // risks, blockers, concerns, open questions
 type Insights = { summary: string; decisions: Decision[]; actionItems: ActionItem[]; risks: Risk[]; topics: string[] };
 type MeetingDetail = Meeting & { utterances: Utterance[]; insights: Insights };
@@ -63,7 +64,11 @@ type Citation = { ref: string; meetingId: string; meetingTitle: string; startS: 
                   utteranceStart: number; utteranceEnd: number };
 type ChatResponse = { answer: string; citations: Citation[]; grounded: boolean; notFound: boolean;
                       standaloneQuestion: string;
-                      trace: { retrievalMs: number; llmMs: number; totalMs: number; chunksConsidered: number } };
+                      trace: Trace };
+type Trace = { route: "insights" | "rag" | "smalltalk"; routeReason: string;
+               retrievalMs: number; llmMs: number; totalMs: number; chunksConsidered: number;
+               topSimilarity: number | null; promptVersion: string;
+               promptTokens: number; outputTokens: number };
 ```
 Endpoints:
 - `GET /api/meetings` → Meeting[]

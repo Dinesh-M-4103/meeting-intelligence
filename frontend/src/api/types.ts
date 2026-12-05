@@ -54,16 +54,26 @@ export type Citation = {
   utteranceEnd: number
 }
 
+export type Route = 'insights' | 'rag' | 'smalltalk'
+
+export type Trace = {
+  route: Route
+  routeReason: string
+  retrievalMs: number
+  llmMs: number
+  totalMs: number
+  chunksConsidered: number
+  topSimilarity: number | null
+  promptVersion: string
+  promptTokens: number
+  outputTokens: number
+}
+
 export type ChatResponse = {
   answer: string
   citations: Citation[]
   grounded: boolean
   notFound: boolean
   standaloneQuestion: string
-  trace: {
-    retrievalMs: number
-    llmMs: number
-    totalMs: number
-    chunksConsidered: number
-  }
+  trace: Trace
 }

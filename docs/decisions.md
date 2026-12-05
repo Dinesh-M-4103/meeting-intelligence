@@ -81,7 +81,7 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **What:** one `Settings` class in `app/config.py`, read from environment variables or `backend/.env`, cached by `get_settings()`. The Gemini key is a `SecretStr`; `CORS_ORIGINS` is a comma-separated list; invalid values (for example `MIN_RELEVANCE=1.5`) stop startup.
 - **Why:** typed, validated config with every variable documented once in `.env.example`.
 - **Alternatives:** `os.environ` calls spread through the code (no validation); python-dotenv alone.
-- **Limits:** the chunk settings (`CHUNK_MAX_CHARS=800`, `CHUNK_OVERLAP_TURNS=1`) and defaults (`TOP_K=5`, `MIN_RELEVANCE=0.3`, `GEMINI_MODEL=gemini-3.5-flash-lite`) are first guesses to tune once chunking and retrieval exist. 800 characters because MiniLM reads about 256 tokens and each chunk also gets a context header.
+- **Limits:** the chunk settings (`CHUNK_MAX_CHARS=800`, `CHUNK_OVERLAP_TURNS=1`) and defaults (`TOP_K=5`, `MIN_RELEVANCE=0.22`, measured in Module 6, `GEMINI_MODEL=gemini-3.5-flash-lite`) are first guesses to tune once chunking and retrieval exist. 800 characters because MiniLM reads about 256 tokens and each chunk also gets a context header.
 
 ### JSON logs with a request id
 - **What:** one JSON object per line (`ts`, `level`, `msg`, `request_id`, extra fields). A small ASGI middleware sets `X-Request-ID` (it keeps a safe client-sent id, otherwise makes one) and logs method, path, status and duration. Uvicorn's own logs go through the same formatter.
@@ -134,7 +134,7 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **What:** `GeminiLLM` uses the official `google-genai` SDK with `GEMINI_MODEL` (default `gemini-3.5-flash-lite`, tested with the real API), temperature 0.1 and a 60 s timeout. All calls go through the `LLM` protocol (`generate_text`, `generate_json`), so tests use `FakeLLM`. Rate limits (429), server errors (5xx) and unusable output (empty or invalid JSON), timeouts and connection errors are retried up to 3 attempts with exponential backoff plus jitter (about 1-2 s, then 2-3 s); every other API error (400, 401, 403...) is not retried. Failures become `AppError` `llm_rate_limited` (429) or `llm_unavailable` (502). Logs carry task, model, tokens, latency and attempts, never the key or the prompt.
 - **Why:** a free tier, fast, and big enough context to read a whole transcript in one call. One module means one place for retries, error mapping and logging.
 - **Alternatives:** a larger Gemini model (better answers, slower, tighter free quota); the SDK's own retry option (less control over which errors are retried and what we log); an LLM framework such as LangChain (a heavy dependency for two calls).
-- **Limits:** timeouts and connection errors are retried like 5xx and end as `llm_unavailable`; the free tier has a daily quota that retries cannot fix. `AppError` moved to `app/errors.py` (no FastAPI import) so `rag/` can raise it; `api/errors.py` still re-exports it.
+- **Limits:** timeouts and connection errors are retried like 5xx and end as `llm_unavailable` (google-genai 3.x uses the `httpx2` package, so both `httpx` and `httpx2` transport errors are caught); the free tier has a daily quota that retries cannot fix. `AppError` moved to `app/errors.py` (no FastAPI import) so `rag/` can raise it; `api/errors.py` still re-exports it.
 
 ### Structured JSON output for insights
 - **What:** `generate_json` passes a Pydantic model as the Gemini `response_schema` (with `application/json`) and validates the reply with the same model. Optional fields are required-but-nullable, so the model must always say "null" instead of leaving a field out.
@@ -159,3 +159,50 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **Why:** proposals that were not agreed (the Postgres 16 upgrade, the Friday deploy freeze, the Team Plus tier) are not decisions, but they matter to the team. Without a place for them they were either lost or wrongly listed as decisions.
 - **Alternatives:** an `openQuestions` list plus a separate `risks` list (finer, but the split is blurry and the UI would show two near-identical sections); a `status` field on decisions (mixes agreed and not agreed in one list).
 - **Limits:** one list mixes risks and open questions; split it later if the UI needs to.
+
+### Insights: due dates and the year fix (in code, not in the prompt)
+- **What:** `due` keeps the meeting's own words ("next sprint", "end of month"); the model writes `YYYY-MM-DD` only for an exact date. In `insights.py`, an ISO date earlier than the meeting date gets one year added; if it is still earlier, it is kept as it was. The UI shows a date as a date and any other text as it is (`formatDue`).
+- **Why in code:** models pick the wrong year for dates after New Year ("January 5th" in a December meeting became 2026). The rule is deterministic and tested, a prompt rule is not.
+- **Alternatives:** tell the model the year in the prompt (it still gets it wrong sometimes); drop dates the model is unsure of.
+- **Limits:** the "meeting date" is the upload date, because transcripts carry no date. A past meeting uploaded after its own due dates have passed gets those dates pushed one year ahead. A real meeting date (from the file name or a form field) would fix this. Also, with the version 3 prompt the model mostly writes free text ("Friday, December 18th") for dates without a year, so the year fix is rarely exercised on real output; a rule like "use ISO whenever a calendar date is named" is a prompt change to try.
+
+### Known extraction limitations
+- Staff availability ("Elena is off December 10th") is sometimes listed as a risk even when it threatens nothing.
+- Postmortem risks can mix past causes with future risks.
+- Some concerns are dropped (for example the 2,300-account migration guide in the launch sync), and a proposal is not always written as "proposed but not approved".
+- Dates inside the summary are not corrected (the launch sync summary said "January 12th, 2026").
+- **Later mitigation:** an evaluation set of transcripts with expected items, then prompt iteration against it; or a second "critic" pass that checks the first result against the transcript.
+
+### Two-path answering: insights vs RAG, chosen by a keyword router
+- **What:** `rag/router.py` sends a question to one of three paths with fixed rules on the lower-cased text without punctuation. A whole-message greeting or thanks gets a canned reply (no LLM call). Words such as decided, decision(s), agreed, action item(s), to-do, tasks, next steps, follow-ups, risk(s), concern(s), blocker(s), open question(s), summary, overview, recap or topics use the insights path. Everything else uses RAG. The reason is returned and shown in the trace.
+- **Why two paths:** "what did we decide?" or "list the action items" are aggregate questions. Top-k chunks cannot answer them completely, because the answer is spread over the whole meeting. The insights, extracted once at upload, hold the complete list, and each item points at its transcript line, so citations still work. Specific questions ("who said what about Postgres?") need the transcript text, which is what RAG retrieves.
+- **Why a keyword router, not an LLM classifier:** it costs no call and no latency, gives the same result every time, is trivial to test and to explain, and can be read in 30 lines. An LLM classifier handles odd phrasing better but adds a call per question and a way to be wrong that is hard to reproduce.
+- **Alternatives:** an LLM (or embedding) classifier; always RAG with a bigger top-k (still incomplete, and the context gets long); always insights (cannot answer detail questions).
+- **Limits:** a specific question that contains a keyword goes to the insights path ("Who writes up the Postgres risks?"), which only holds the extracted lists. `decide` was added to the keyword list because "what did we decide" is the most common phrasing. A follow-up is routed after it is rewritten into a standalone question, but a greeting is detected on the original text, so thanks never costs a rewrite call. The insights path falls back to RAG when no insights are stored, and also when the model finds no answer in them (this costs a second LLM call; the trace reason says which). A second answer of "not found" is final.
+
+### Relevance gate and threshold (`MIN_RELEVANCE=0.22`)
+- **What:** after the vector search, only chunks with cosine similarity of at least `MIN_RELEVANCE` become sources. If none do, the answer is the fixed sentence "I couldn't find that in the meeting transcripts." with `notFound=true` and no LLM call.
+- **Why 0.22:** measured with the real MiniLM on the three samples. The best chunk scored 0.28-0.68 for 12 answerable questions and 0.03-0.18 for 8 unrelated ones, so 0.22 separates them. The earlier guess of 0.3 rejected "Who owns PLAT-412?" (0.29).
+- **Why a gate:** the LLM is not asked questions the meetings cannot answer, which saves a call and prevents made-up answers.
+- **Alternatives:** no gate and trust the prompt (a model will often answer anyway); a gate on the score gap between hits; a reranker.
+- **Limits:** the numbers come from 20 questions on 3 short meetings. Short questions about one small fact can fall below the threshold ("Who is out on December 10th?" scored 0.18 although the answer is in the transcript), because a chunk covers several topics and dilutes the match. That is the vector-only limit that the hybrid idea below addresses.
+
+### Citation validation
+- **What:** the model must end each factual sentence with `[S1]`-style ids. `guardrails.py` reads `[S1]`, `[S2][S3]` and `[S1, S2]`, keeps only ids that were really provided, removes the others from the text, and builds `Citation` objects only for valid ones. `grounded` is true when at least one citation is valid (or the answer is "not found"). If the model answers with the not-found sentence, citations are dropped and `notFound` is set. Everything inside a source is defanged so a transcript cannot add a fake `<source>` tag.
+- **Why:** a citation is only worth showing if it points at something the model was given. The check is plain code, so it cannot be argued out of it by a prompt.
+- **Alternatives:** trust the model's citations; an LLM judge that checks each sentence against its source (slow, costly, later idea).
+- **Limits:** the check proves a cited source exists, not that it supports the sentence. An answer with no citation is returned but marked `grounded=false`.
+
+### Rollback on a failed ingest
+- **What:** `ingest_meeting` saves to SQLite, then chunks, embeds and indexes. If any of these fails, the meeting is deleted from SQLite and Chroma and `AppError("ingestion_failed")` is raised. If only the insights fail, the meeting is kept with empty insights and an error is logged. A transcript too long for insights is rejected and removed.
+- **Why:** two stores cannot be updated in one transaction, so a failure between them could leave a meeting with a transcript but no search index, which looks like it works and then answers "not found". Deleting is simpler and safer than repairing.
+- **Alternatives:** write to Chroma first (same problem the other way round); a "status" column and a retry job (more machinery than a demo needs); one transaction by storing vectors in SQLite.
+- **Limits:** a crash of the process between the steps still leaves a half meeting; a start-up check that compares the two stores would catch it. Insights take a Gemini call, so an upload takes a few seconds longer.
+
+### Retrieval is vector-only for now; hybrid BM25 + RRF is a later idea
+- **What:** retrieval is cosine search over MiniLM embeddings only.
+- **Why:** it is the simplest thing that works and is enough to show the whole pipeline.
+- **Later idea:** hybrid search, which adds a keyword (BM25) ranking and merges the two lists with reciprocal rank fusion (RRF). It would help exact terms such as ticket ids ("PLAT-412"), names and dates, which embeddings match weakly, and it would fix cases like the 0.18 score above. It needs a keyword index next to Chroma and an evaluation set to prove it helps.
+
+### Answer quality with `gemini-3.5-flash-lite`
+- The model sometimes answers "not found" although the source holds the answer ("Who owns the CSV export?"), and its answers to the same question vary between runs even at temperature 0.1. The prompt allows combining lines and asks for a partial answer instead of "not found", which fixed "Who owns PLAT-412?". A larger model, or an evaluation set to tune the prompt, is the next step.
