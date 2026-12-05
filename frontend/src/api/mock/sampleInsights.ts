@@ -1,12 +1,11 @@
 import type { Insights } from '@/api/types'
 
-export type SampleMeta = { title: string; createdAt: string; insights: Insights }
+export type SampleMeta = { title: string; insights: Insights }
 
 /** Hand-written insights for the demo transcripts in samples/, keyed by file name. */
 export const SAMPLE_META: Record<string, SampleMeta> = {
   'sprint-planning.txt': {
     title: 'Sprint 48 planning',
-    createdAt: '2026-12-02T16:00:00Z',
     insights: {
       summary:
         "Planning for Sprint 48 (December 2–15). The team plans 36 points instead of the usual 40, after delivering 34 last sprint and with Elena and Tom out for part of this one. SSO (PLAT-412) goes first, followed by the invoice CSV export (PLAT-431) and the dashboard speed-up (PLAT-440). A Postgres 16 upgrade was proposed but not approved, and the flaky checkout test has no owner.",
@@ -38,7 +37,6 @@ export const SAMPLE_META: Record<string, SampleMeta> = {
   },
   'incident-postmortem.txt': {
     title: 'INC-2291 checkout outage postmortem',
-    createdAt: '2026-12-03T15:30:00Z',
     insights: {
       summary:
         'Postmortem for INC-2291, a 95-minute checkout outage on Tuesday, December 1st (14:12–15:47 UTC) that failed about 1,840 checkouts, an estimated $61,000 in lost revenue. Release 2026.12.1 renamed a config variable, so the service silently fell back to a 20-connection pool, and the alert threshold (50% for 10 minutes) was too loose to fire. The team agreed on a tighter alert, a CI config check, required canary deploys for checkout and customer credits. A Friday deploy freeze was proposed but not decided.',
@@ -62,7 +60,6 @@ export const SAMPLE_META: Record<string, SampleMeta> = {
   },
   'product-launch-sync.txt': {
     title: 'Pulse 2.0 launch sync',
-    createdAt: '2026-12-04T17:00:00Z',
     insights: {
       summary:
         'Launch sync for Pulse 2.0. The team set code freeze for Tuesday, January 5th and launch for Tuesday, January 12th, 2027, with a webinar on January 14th. CSV export timeouts (PULSE-318) are a launch blocker; the Safari slowdown (PULSE-341) is not. A new $39 Team Plus tier was proposed but not decided; Carlos will bring a proposal on December 11th. Help center articles still have no owner.',

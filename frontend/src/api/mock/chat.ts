@@ -5,6 +5,8 @@ import { retrieve, type Hit } from '@/api/mock/search'
 import { readMeetings } from '@/api/mock/store'
 
 const MAX_QUOTE_CHARS = 180
+const UNGROUNDED_ANSWER =
+  'The team most likely followed their usual process here, but I cannot point to a moment in the transcripts that says so.'
 const NOT_FOUND_ANSWER = "I couldn't find anything about that in the selected meetings. Try different words or another meeting."
 
 function toCitation({ meeting, utterance, matches }: Hit, position: number): Citation {
@@ -52,7 +54,8 @@ function standaloneQuestion({ question, history }: ChatRequest): string {
 
 /**
  * Mock of POST /api/chat. Answers from keyword matches with 1–3 citations, or notFound when nothing matches.
- * A question containing "simulate error" fails with a 502 so error states can be tested.
+ * Test triggers: "simulate error" fails with a 502; "simulate ungrounded" returns an answer with
+ * grounded=false and no citations.
  */
 export async function askQuestion(request: ChatRequest): Promise<ChatResponse> {
   await delay()
@@ -60,17 +63,21 @@ export async function askQuestion(request: ChatRequest): Promise<ChatResponse> {
     throw new ApiError('llm_unavailable', 'The assistant is temporarily unavailable. Try again in a moment.', 502)
   }
   const meetings = pickMeetings(request.meetingIds)
-  const hits = retrieve(request.question, meetings)
+  const ungrounded = request.question.toLowerCase().includes('simulate ungrounded')
+  const hits = ungrounded ? [] : retrieve(request.question, meetings)
   const retrievalMs = 20 + (request.question.length % 40)
   const chunksConsidered = Math.min(8, meetings.reduce((n, m) => n + m.utteranceCount, 0))
   const base = { grounded: true, standaloneQuestion: standaloneQuestion(request) }
 
-  if (hits.length === 0) {
+  if (hits.length === 0 && !ungrounded) {
     const trace = { retrievalMs, llmMs: 0, totalMs: retrievalMs, chunksConsidered }
     return { ...base, answer: NOT_FOUND_ANSWER, citations: [], notFound: true, trace }
   }
   const llmMs = 350 + ((request.question.length * 7) % 400)
   const trace = { retrievalMs, llmMs, totalMs: retrievalMs + llmMs, chunksConsidered }
+  if (ungrounded) {
+    return { ...base, answer: UNGROUNDED_ANSWER, citations: [], grounded: false, notFound: false, trace }
+  }
   return {
     ...base,
     answer: buildAnswer(hits, meetings.length > 1),

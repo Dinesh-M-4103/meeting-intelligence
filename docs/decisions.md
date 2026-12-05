@@ -32,4 +32,9 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **What:** the three demo transcripts live in `../samples/*.txt` and are imported with Vite `?raw`. The mock starts empty; "Try with sample meetings" uploads these files through `uploadMeeting`, so it works the same against the real backend. The mock parses the same `[HH:MM:SS] Speaker: text` format and returns hand-written insights for the three samples (placeholder insights for other files). Meetings are kept in localStorage so deep links survive a refresh.
 - **Why:** one source of demo data for frontend and backend; no sample-only API endpoint.
 - **Alternatives:** duplicating the transcripts as TypeScript objects (drifts from the backend); a `/api/samples` endpoint (extends the contract).
-- **Limits:** `vite.config.ts` allows the dev server to read `..`, and the Docker build context must include `samples/` (set the frontend build context to the repo root). Mock chat is keyword matching, not semantic search, and the mock only parses the bracket format, not real `.vtt` cues.
+- **Limits:** the samples are bundled at build time, so the Docker build context for the frontend must be the repo root (so `samples/` is inside the context). `vite.config.ts` allows the dev server to read `..` for the same reason. Mock chat is keyword matching, not semantic search. Only `.txt` uploads are accepted.
+
+### Later idea: WebVTT support
+- **What:** accept `.vtt` transcripts as well as `.txt`.
+- **Why later:** `.txt` with `[HH:MM:SS] Speaker: text` is enough for the demo; `.vtt` needs a second parser on the backend and in the mock.
+- **Limits:** the contract, backend parser, mock parser and upload validation would all change together.

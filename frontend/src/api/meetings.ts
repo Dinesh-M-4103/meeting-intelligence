@@ -11,7 +11,7 @@ export function getMeeting(id: string): Promise<MeetingDetail> {
   return request<MeetingDetail>(`/api/meetings/${encodeURIComponent(id)}`)
 }
 
-/** POST /api/meetings – uploads a .txt/.vtt transcript (multipart) and returns the processed meeting. */
+/** POST /api/meetings – uploads a .txt transcript (multipart) and returns the processed meeting. */
 export function uploadMeeting(file: File): Promise<MeetingDetail> {
   const form = new FormData()
   form.append('file', file)

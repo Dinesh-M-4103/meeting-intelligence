@@ -66,7 +66,7 @@ type ChatResponse = { answer: string; citations: Citation[]; grounded: boolean; 
 ```
 Endpoints:
 - `GET /api/meetings` → Meeting[]
-- `POST /api/meetings` (multipart: file) → MeetingDetail
+- `POST /api/meetings` (multipart: file; `.txt` only, max 2 MB, lines like `[HH:MM:SS] Speaker: text`) → MeetingDetail
 - `GET /api/meetings/:id` → MeetingDetail
 - `DELETE /api/meetings/:id` → 204
 - `POST /api/chat` → ChatResponse

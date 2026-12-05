@@ -19,8 +19,8 @@ function toMeeting(detail: MeetingDetail): Meeting {
 }
 
 function validateFile(file: File): void {
-  if (!/\.(txt|vtt)$/i.test(file.name)) {
-    throw new ApiError('unsupported_file', 'Only .txt and .vtt transcripts are supported.', 415)
+  if (!/\.txt$/i.test(file.name)) {
+    throw new ApiError('unsupported_file', 'Only .txt transcripts are supported.', 415)
   }
   if (file.size > MAX_FILE_BYTES) {
     throw new ApiError('file_too_large', 'The file is larger than 2 MB. Upload a smaller transcript.', 413)

@@ -33,7 +33,7 @@ export function buildMeeting(fileName: string, text: string, utterances: Utteran
   return {
     id: `m-${crypto.randomUUID().slice(0, 8)}`,
     title,
-    createdAt: meta?.createdAt ?? new Date().toISOString(),
+    createdAt: new Date().toISOString(),
     durationS: estimateDuration(utterances),
     speakers,
     utteranceCount: utterances.length,
