@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { ActionItemList } from '@/features/insights/ActionItemList'
 import { DecisionList } from '@/features/insights/DecisionList'
 import { InsightsSkeleton } from '@/features/insights/InsightsSkeleton'
+import { RiskList } from '@/features/insights/RiskList'
 import type { LoadStatus } from '@/lib/loadStatus'
 
 type InsightsPanelProps = {
@@ -52,6 +53,9 @@ export function InsightsPanel({ status, error, insights, onRetry, onOpenTimestam
       </Section>
       <Section title="Action items">
         <ActionItemList items={insights.actionItems} onOpenTimestamp={onOpenTimestamp} />
+      </Section>
+      <Section title="Risks & open questions">
+        <RiskList risks={insights.risks} onOpenTimestamp={onOpenTimestamp} />
       </Section>
       {insights.topics.length > 0 && (
         <Section title="Topics">

@@ -7,5 +7,8 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-m 'not model'"
-markers = ["model: loads the real embedding model (needs a download); run with -m model"]
+addopts = "-m 'not model and not llm'"
+markers = [
+    "model: loads the real embedding model (needs a download); run with -m model",
+    "llm: calls the real Gemini API (needs GEMINI_API_KEY); run with -m llm -s",
+]

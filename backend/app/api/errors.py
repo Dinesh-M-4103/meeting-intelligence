@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.errors import AppError
 from app.logging import REQUEST_ID_HEADER, get_request_id
 
 logger = logging.getLogger(__name__)
@@ -13,16 +14,6 @@ _HTTP_ERRORS = {
     404: ("not_found", "The requested resource was not found."),
     405: ("method_not_allowed", "This method is not allowed for this address."),
 }
-
-
-class AppError(Exception):
-    """An expected failure. `message` is shown to the user, so say what happened and what to do."""
-
-    def __init__(self, code: str, message: str, status: int = 400) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
-        self.status = status
 
 
 def error_response(

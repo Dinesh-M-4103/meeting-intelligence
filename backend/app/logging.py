@@ -63,6 +63,9 @@ def configure_logging(level: str) -> None:
         uvicorn_logger.propagate = True
     # RequestContextMiddleware logs every request itself, so skip uvicorn's duplicate line.
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+    # Per-request chatter from the Gemini SDK and its HTTP client; our "llm call" log covers it.
+    for name in ("google_genai", "httpx"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def _incoming_request_id(scope: Scope) -> str | None:

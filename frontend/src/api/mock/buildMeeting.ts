@@ -20,6 +20,7 @@ function placeholderInsights(title: string, speakers: string[]): Insights {
     summary: `${title}: a transcript with ${speakers.join(', ')}. Mock mode only generates insights for the three sample meetings.`,
     decisions: [],
     actionItems: [],
+    risks: [],
     topics: [],
   }
 }

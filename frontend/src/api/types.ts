@@ -20,10 +20,14 @@ export type ActionItem = {
   timestamp: string | null
 }
 
+/** Risks, blockers, concerns and open questions raised in the meeting. */
+export type Risk = { text: string; speaker: string | null; timestamp: string | null }
+
 export type Insights = {
   summary: string
   decisions: Decision[]
   actionItems: ActionItem[]
+  risks: Risk[]
   topics: string[]
 }
 

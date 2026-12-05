@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     gemini_api_key: SecretStr = SecretStr("")
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     embedding_model: str = "all-MiniLM-L6-v2"
     data_dir: Path = Path("./data")
 
@@ -23,6 +23,7 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = Field(default=2, gt=0)
     max_question_chars: int = Field(default=1000, gt=0)
+    max_transcript_chars: int = Field(default=60000, gt=0)
 
     # NoDecode: read "a,b" from the environment as plain text, then split it below.
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]

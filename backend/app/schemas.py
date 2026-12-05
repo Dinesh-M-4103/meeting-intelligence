@@ -12,3 +12,32 @@ class CamelModel(BaseModel):
 
 class HealthResponse(CamelModel):
     status: Literal["ok"]
+
+
+class Decision(CamelModel):
+    text: str
+    timestamp: str | None
+    speaker: str | None
+
+
+class ActionItem(CamelModel):
+    task: str
+    owner: str | None
+    due: str | None  # ISO date (YYYY-MM-DD)
+    timestamp: str | None
+
+
+class Risk(CamelModel):
+    """A risk, blocker, concern or open question raised in the meeting."""
+
+    text: str
+    timestamp: str | None
+    speaker: str | None
+
+
+class Insights(CamelModel):
+    summary: str
+    decisions: list[Decision]
+    action_items: list[ActionItem]
+    risks: list[Risk]
+    topics: list[str]

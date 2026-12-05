@@ -52,7 +52,8 @@ type Meeting = { id: string; title: string; createdAt: string; durationS: number
 type Utterance = { idx: number; speaker: string; startS: number; text: string };
 type Decision = { text: string; timestamp: string | null; speaker: string | null };
 type ActionItem = { task: string; owner: string | null; due: string | null; timestamp: string | null };
-type Insights = { summary: string; decisions: Decision[]; actionItems: ActionItem[]; topics: string[] };
+type Risk = { text: string; speaker: string | null; timestamp: string | null };  // risks, blockers, concerns, open questions
+type Insights = { summary: string; decisions: Decision[]; actionItems: ActionItem[]; risks: Risk[]; topics: string[] };
 type MeetingDetail = Meeting & { utterances: Utterance[]; insights: Insights };
 
 type ChatTurn = { role: "user" | "assistant"; content: string };

@@ -81,7 +81,7 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **What:** one `Settings` class in `app/config.py`, read from environment variables or `backend/.env`, cached by `get_settings()`. The Gemini key is a `SecretStr`; `CORS_ORIGINS` is a comma-separated list; invalid values (for example `MIN_RELEVANCE=1.5`) stop startup.
 - **Why:** typed, validated config with every variable documented once in `.env.example`.
 - **Alternatives:** `os.environ` calls spread through the code (no validation); python-dotenv alone.
-- **Limits:** the chunk settings (`CHUNK_MAX_CHARS=800`, `CHUNK_OVERLAP_TURNS=1`) and defaults (`TOP_K=5`, `MIN_RELEVANCE=0.3`, `GEMINI_MODEL=gemini-2.5-flash`) are first guesses to tune once chunking and retrieval exist. 800 characters because MiniLM reads about 256 tokens and each chunk also gets a context header.
+- **Limits:** the chunk settings (`CHUNK_MAX_CHARS=800`, `CHUNK_OVERLAP_TURNS=1`) and defaults (`TOP_K=5`, `MIN_RELEVANCE=0.3`, `GEMINI_MODEL=gemini-3.5-flash-lite`) are first guesses to tune once chunking and retrieval exist. 800 characters because MiniLM reads about 256 tokens and each chunk also gets a context header.
 
 ### JSON logs with a request id
 - **What:** one JSON object per line (`ts`, `level`, `msg`, `request_id`, extra fields). A small ASGI middleware sets `X-Request-ID` (it keeps a safe client-sent id, otherwise makes one) and logs method, path, status and duration. Uvicorn's own logs go through the same formatter.
@@ -129,3 +129,33 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **Why:** three tables and six queries do not justify an ORM or migrations; plain SQL is easy to read and review. Utterances stay in SQLite (the source of truth for the transcript view) while Chroma only holds searchable chunks.
 - **Alternatives:** SQLAlchemy/SQLModel (more code and a dependency for no gain here); JSON files (no cascade, no transactions); storing insights in normalised tables (not needed, we never query inside them).
 - **Limits:** no migrations, so a schema change means a new `data/` folder for now; one connection shared across threads (`check_same_thread=False`), fine for a single-user demo but not for heavy concurrent writes.
+
+### LLM: Gemini Flash through one module (`rag/llm.py`)
+- **What:** `GeminiLLM` uses the official `google-genai` SDK with `GEMINI_MODEL` (default `gemini-3.5-flash-lite`, tested with the real API), temperature 0.1 and a 60 s timeout. All calls go through the `LLM` protocol (`generate_text`, `generate_json`), so tests use `FakeLLM`. Rate limits (429), server errors (5xx) and unusable output (empty or invalid JSON), timeouts and connection errors are retried up to 3 attempts with exponential backoff plus jitter (about 1-2 s, then 2-3 s); every other API error (400, 401, 403...) is not retried. Failures become `AppError` `llm_rate_limited` (429) or `llm_unavailable` (502). Logs carry task, model, tokens, latency and attempts, never the key or the prompt.
+- **Why:** a free tier, fast, and big enough context to read a whole transcript in one call. One module means one place for retries, error mapping and logging.
+- **Alternatives:** a larger Gemini model (better answers, slower, tighter free quota); the SDK's own retry option (less control over which errors are retried and what we log); an LLM framework such as LangChain (a heavy dependency for two calls).
+- **Limits:** timeouts and connection errors are retried like 5xx and end as `llm_unavailable`; the free tier has a daily quota that retries cannot fix. `AppError` moved to `app/errors.py` (no FastAPI import) so `rag/` can raise it; `api/errors.py` still re-exports it.
+
+### Structured JSON output for insights
+- **What:** `generate_json` passes a Pydantic model as the Gemini `response_schema` (with `application/json`) and validates the reply with the same model. Optional fields are required-but-nullable, so the model must always say "null" instead of leaving a field out.
+- **Why:** the schema is enforced by the API, so there is no regex or "please return JSON" prompt, and a reply that does not fit is caught by Pydantic and retried.
+- **Alternatives:** asking for JSON in the prompt and parsing it (fragile, markdown fences); function calling (same effect, more setup).
+- **Limits:** the schema guarantees shape, not truth, which is why the grounding check below exists. The schema is a private model in `rag/insights.py` (snake_case); the API models in `schemas.py` are camelCase.
+
+### Insights are extracted once at upload time
+- **What:** `extract_insights` makes one LLM call over the whole transcript when a meeting is uploaded and the result is stored in SQLite. If the LLM fails, the upload still succeeds with empty insights and a warning (`InsightsResult.warning`); a transcript above `MAX_TRANSCRIPT_CHARS` (default 60,000) is rejected with `transcript_too_long`.
+- **Why upload time:** the questions "what did we decide?" or "who owns what?" are aggregate questions across a whole meeting. RAG with top-k chunks answers them badly, because the answer is spread over the transcript, and the right answer is the same every time. Extracting once also makes the insights panel instant and free to open.
+- **Alternatives:** extract on demand (slow, costs a call per view); answer aggregate questions only through chat (incomplete lists); map-reduce over chunks for long transcripts (a later idea, needed above 60,000 characters, about 15,000 tokens).
+- **Limits:** insights can be out of date if the prompt changes (`PROMPT_VERSION` is logged, there is no re-extraction yet); relative dates such as "Friday" are resolved against the upload date, because transcripts carry no date.
+
+### Timestamp grounding check
+- **What:** after the LLM call every timestamp is compared with the real utterance times. An exact match is kept, a timestamp within 30 s of a real line snaps to the nearest line, and anything else becomes `null` with a warning. Speakers are matched (case-insensitively) to names in the transcript, a due date must be a real ISO date, and empty or duplicate items are removed. Timestamps are written in the transcript format (`mm:ss`, `h:mm:ss`).
+- **Why:** a link that jumps to the wrong moment is worse than no link, and models do invent or round timestamps. The check is plain code, so it is cheap and testable.
+- **Alternatives:** trust the model (wrong links); ask the model for the utterance index instead of a time (more robust, but a worse fit for the contract and harder for the model to produce); verify with a second LLM call (slow, costly).
+- **Limits:** a timestamp can snap to the wrong line if two lines are close together, and the check cannot tell whether the line really supports the claim.
+
+### Contract change: `risks` added to Insights
+- **What:** `Insights.risks: Risk[]` with `Risk = { text, speaker | null, timestamp | null }` for risks, blockers, concerns and open questions. Updated in `CLAUDE.md`, `backend/app/schemas.py`, `frontend/src/api/types.ts`, the mock `sampleInsights.ts` and the insights panel ("Risks & open questions").
+- **Why:** proposals that were not agreed (the Postgres 16 upgrade, the Friday deploy freeze, the Team Plus tier) are not decisions, but they matter to the team. Without a place for them they were either lost or wrongly listed as decisions.
+- **Alternatives:** an `openQuestions` list plus a separate `risks` list (finer, but the split is blurry and the UI would show two near-identical sections); a `status` field on decisions (mixes agreed and not agreed in one list).
+- **Limits:** one list mixes risks and open questions; split it later if the UI needs to.
