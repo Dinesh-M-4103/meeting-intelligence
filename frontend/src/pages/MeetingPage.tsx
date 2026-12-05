@@ -1,5 +1,5 @@
 import { FileText, Lightbulb } from 'lucide-react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { RightPanel } from '@/components/layout/RightPanel'
 import { Sidebar } from '@/components/layout/Sidebar'
@@ -24,9 +24,11 @@ export function MeetingPage() {
   const { status, error, meeting, retry } = useMeeting(id)
   const { tab, selectTab, jump } = useTranscriptJump()
   const openLine = useOpenTranscriptLine()
+  const navigate = useNavigate()
 
   return (
     <AppShell
+      sidebarDefaultCollapsed
       sidebar={
         <Sidebar title="Meetings" action={<UploadButton variant="secondary" size="sm" />}>
           <MeetingList emptyAction={<UploadButton />} />
@@ -39,6 +41,8 @@ export function MeetingPage() {
               status={status}
               error={error}
               insights={meeting?.insights ?? null}
+              meetingTitle={meeting?.title}
+              utterances={meeting?.utterances ?? null}
               onRetry={retry}
               onOpenTimestamp={(seconds) =>
                 meeting && openLine(meeting.id, findUtteranceIndex(meeting.utterances, seconds))
@@ -59,6 +63,7 @@ export function MeetingPage() {
       <ChatPanel
         meetingId={id}
         meetingTitle={meeting?.title}
+        onAskAll={() => void navigate('/ask')}
         onOpenCitation={(citation) => openLine(citation.meetingId, citation.focusUtteranceIdx)}
       />
     </AppShell>

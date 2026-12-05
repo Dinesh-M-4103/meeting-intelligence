@@ -229,3 +229,15 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **Why:** a chunk spans several turns, so "first speaker + chunk start" often labelled and opened the wrong line.
 - **Alternatives:** ask the LLM to cite line numbers (more tokens, more ways to be wrong); embed each sentence and compare (extra model calls); send the focus speaker/time in the contract (the frontend reads them from the quoted text instead, to keep the contract to one new field).
 - **Limits:** word overlap misses paraphrases, so it can pick a neighbouring line; the chip label is read from `Citation.text`, so it depends on the `[mm:ss] Speaker: text` format and falls back to the chunk's first speaker if that ever changes.
+
+## Home / Ask / Meeting routes and collapsible sidebar
+- **What:** `/` is a Home page that is always reachable (welcome screen when empty, otherwise meeting cards); `/ask` is the chat over all meetings; `/meetings/:id` is the meeting workspace and starts with the sidebar collapsed. The sidebar choice is saved in localStorage (every access wrapped in try/catch). The chat state lives above the router, so the conversation survives navigation.
+- **Why:** the old "/" switched between welcome and workspace depending on data, so it could not be reached once meetings existed.
+- **Alternatives:** the decision/action/risk counts on the cards come from one `GET /api/meetings/:id` per card instead of adding counts to `Meeting` (a contract change I did not want to make unasked). Later: add the three counts to the list endpoint and drop the extra requests.
+- **Limits:** N extra requests when Home opens (fine for a few meetings); a card without loaded insights simply shows no counts.
+
+## Citation tooltip, chat actions, insights extras
+- **What:** the citation tooltip is rendered in a portal with `position: fixed` and placed from the chip's bounding box (above, flips below, kept 8px inside the viewport; recalculated on scroll/resize). It opens on hover and focus and Esc closes it. Copy, "New chat" (confirm above 2 messages) and the "/" shortcut are small additions to the chat. "Copy as Markdown" and the speaker talk-time bars are computed in the browser from data we already have (no LLM).
+- **Why:** an absolutely positioned tooltip is clipped by any panel with `overflow`, and these actions are cheap quality-of-life features.
+- **Alternatives:** a tooltip/popover library (new dependency, not allowed); the CSS Anchor Positioning API (not available in every browser yet). The tooltip position is set with `element.style` from a layout effect because it depends on measurements; there is no inline `style` prop in the JSX.
+- **Limits:** talk time is share of words, not of speaking time (the transcript has no end times); percentages are rounded and can add up to 99 or 101.

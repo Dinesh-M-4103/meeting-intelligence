@@ -41,4 +41,47 @@ describe('ChatInput', () => {
 
     expect(textarea).toHaveProperty('disabled', true)
   })
+
+  describe('"/" shortcut', () => {
+    it('focuses the field when "/" is pressed anywhere on the page', () => {
+      const { textarea } = setup()
+
+      fireEvent.keyDown(document.body, { key: '/' })
+
+      expect(document.activeElement).toBe(textarea)
+    })
+
+    it('does not steal "/" while the user types in another field', () => {
+      const { textarea } = setup()
+      const other = document.createElement('input')
+      document.body.append(other)
+      other.focus()
+
+      fireEvent.keyDown(other, { key: '/' })
+
+      expect(document.activeElement).toBe(other)
+      expect(textarea).not.toBe(document.activeElement)
+      other.remove()
+    })
+
+    it('does not steal "/" while a dialog is open', () => {
+      const { textarea } = setup()
+      const dialog = document.createElement('dialog')
+      dialog.setAttribute('open', '')
+      document.body.append(dialog)
+
+      fireEvent.keyDown(document.body, { key: '/' })
+
+      expect(document.activeElement).not.toBe(textarea)
+      dialog.remove()
+    })
+
+    it('ignores "/" with a modifier key', () => {
+      const { textarea } = setup()
+
+      fireEvent.keyDown(document.body, { key: '/', ctrlKey: true })
+
+      expect(document.activeElement).not.toBe(textarea)
+    })
+  })
 })
