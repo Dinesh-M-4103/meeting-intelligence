@@ -7,3 +7,5 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not model'"
+markers = ["model: loads the real embedding model (needs a download); run with -m model"]

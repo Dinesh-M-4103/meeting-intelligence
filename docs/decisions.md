@@ -110,3 +110,22 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **Why a context header:** a turn like "Fine, I can test it Thursday" means little alone. The header (`Meeting: <title> | <start>–<end> | Speakers: <names>`) is embedded with the text so searches that mention a meeting or a person match better. The LLM and the UI use `text` without the header.
 - **Alternatives:** fixed windows with overlap (cuts turns, no exact citations); one chunk per utterance (too short to embed well, many chunks); topic segmentation with an LLM (slow, costly, not repeatable); larger chunks (diluted embeddings, vague citations).
 - **Limits:** `end_s` is the time of the last line in the chunk because utterances have no end time. Sentence splitting is a simple regex, so an abbreviation like "Dr." can cause a cut, but this only matters for utterances longer than a chunk. A single word longer than a chunk is kept whole. Numbers above come from three small samples; tune `CHUNK_MAX_CHARS` and `CHUNK_OVERLAP_TURNS` once retrieval can be evaluated.
+
+### Embeddings: MiniLM via sentence-transformers, CPU-only torch
+- **What:** `app/rag/embeddings.py` wraps `all-MiniLM-L6-v2` (384 dims, normalised, batch 32, loaded lazily on first use and cached). Everything else uses the `Embedder` protocol; tests use `FakeEmbedder` (hashed bag-of-words), so no test downloads a model. Install torch from the CPU index first: `python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu`, then `requirements.txt`.
+- **Why:** free, local, no API key or rate limit, good enough for English meeting speech, and 384 dims keep the index small. The CPU wheel avoids a multi-GB CUDA download we cannot use on the free tier.
+- **Alternatives:** Gemini embeddings (network call per chunk, shares the free quota); a larger model such as bge-base (better recall, slower, 768 dims); Chroma's built-in ONNX embedder (fewer dependencies, but hides the model behind Chroma and is harder to fake).
+- **Limits:** about 256 tokens per input (the three samples peak at 226, see `python -m app.scripts.measure_chunks`); first call loads the model (about 1 s warm cache, longer on first download); English-centric.
+
+### Vector store: one Chroma collection with a meeting filter, cosine similarity
+- **What:** `ChromaVectorStore` keeps all chunks in one persistent collection `chunks` (`DATA_DIR/chroma`). Each chunk carries `meeting_id` metadata, and a search with selected meetings uses `where meeting_id $in [...]`. We always pass our own embeddings. The collection stores the embedding model name and raises `VectorStoreError` on a mismatch.
+- **Why one collection:** "ask across all meetings" is one query instead of N merged ones, deleting a meeting is a metadata delete, and there is no collection lifecycle to manage.
+- **Why cosine:** vectors are normalised and MiniLM is trained for cosine; `similarity = 1 - distance` gives a 0..1 score that the relevance gate (`MIN_RELEVANCE`) can use directly.
+- **Alternatives:** one collection per meeting (hard filter for free, but cross-meeting search needs merging and ranking across collections); plain numpy or SQLite vectors (simplest at this size, but no persistence work done for us and not what a real system would use).
+- **Limits:** a different embedding model needs a fresh index; the filter is applied inside Chroma, so very small `top_k` with a heavy filter can return fewer hits than exist.
+
+### SQLite repository without an ORM
+- **What:** `app/db/repository.py` uses stdlib `sqlite3` with three tables (meetings, utterances, insights), foreign keys on and `ON DELETE CASCADE`. The file is `DATA_DIR/meetings.db`; the schema is created when the repository is opened. Insights are stored as one JSON document per meeting.
+- **Why:** three tables and six queries do not justify an ORM or migrations; plain SQL is easy to read and review. Utterances stay in SQLite (the source of truth for the transcript view) while Chroma only holds searchable chunks.
+- **Alternatives:** SQLAlchemy/SQLModel (more code and a dependency for no gain here); JSON files (no cascade, no transactions); storing insights in normalised tables (not needed, we never query inside them).
+- **Limits:** no migrations, so a schema change means a new `data/` folder for now; one connection shared across threads (`check_same_thread=False`), fine for a single-user demo but not for heavy concurrent writes.
