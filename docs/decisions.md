@@ -271,3 +271,9 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **Why:** MIN_RELEVANCE, chunk size and the router were set by looking at a few examples; a repeatable run shows what a change does to them.
 - **Alternatives:** an LLM judge for answer quality (costs quota, adds its own errors); a larger public QA set (not about meetings with speakers and timestamps).
 - **Limits:** 16 questions on four short meetings is too small for fine comparisons: one question moves hit@1 by 10 points. The questions were written before the first run and were not tuned to it. All meetings are searched together, which is harder than searching one. The router test uses the original question only, not a rewritten follow-up.
+
+## README screenshots with Playwright
+- **What:** `scripts/screenshots.mjs` drives the installed Google Chrome (`channel: 'chrome'`) with `playwright`, a devDependency of `frontend/`, against the running Docker stack and writes `docs/screenshots/01…08-*.png`. Answers are real Gemini answers.
+- **Why:** the screenshots can be regenerated with one command instead of being taken by hand.
+- **Alternatives:** taking them manually; `@playwright/test` (a test runner we do not need); Playwright's own browser download (large, not needed when Chrome is installed).
+- **Limits:** needs Chrome and a running stack; answer wording changes between runs; the script lives outside `src/` and is not part of the test suite.
