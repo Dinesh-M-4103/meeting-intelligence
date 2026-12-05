@@ -99,4 +99,31 @@ export const SAMPLE_META: Record<string, SampleMeta> = {
       topics: ['Launch date', 'Code freeze', 'PULSE-318 export blocker', 'Webinar and press', 'Team Plus pricing', 'Migration guide', 'Safari performance'],
     },
   },
+  'mobile-app-roadmap-review.txt': {
+    title: 'Mobile App Roadmap Review',
+    insights: {
+      summary:
+        'The team reviewed the Q1 mobile roadmap. Android crash MOB-517 comes before any new feature work, read-only offline mode (Option B) is selected, release 4.9 is planned for December 16th and release 5.0 for the end of January. Open risks: no owner for the push notification service and only two older Samsung devices for QA.',
+      decisions: [
+        { text: 'MOB-517 is the top priority, and no new feature work starts on Android until the crash rate is back under 1 percent.', timestamp: '00:01:30', speaker: 'Kavya' },
+        { text: 'Option B, read-only offline, is selected for Q1.', timestamp: '00:03:30', speaker: 'Kavya' },
+        { text: 'The team uses a cloud device farm for the Samsung testing.', timestamp: '00:08:30', speaker: 'Kavya' },
+      ],
+      actionItems: [
+        { task: 'Have a fix for MOB-517 in review.', owner: 'Arjun', due: '2026-12-09', timestamp: '00:01:52' },
+        { task: 'Write the technical design for read-only offline.', owner: 'Sanjay', due: '2026-12-11', timestamp: '00:03:47' },
+        { task: 'Check with support how many calls are about order status today.', owner: 'Meera', due: 'next Monday', timestamp: '00:04:31' },
+        { task: 'Add the rating and crash rate to the weekly dashboard.', owner: 'Meera', due: 'starting this Friday', timestamp: '00:07:34' },
+        { task: 'Set up the cloud device farm.', owner: 'Arjun', due: '2026-12-10', timestamp: '00:08:30' },
+      ],
+      risks: [
+        { text: 'If cached data is stale, users might see an old order status and call support.', timestamp: '00:04:05', speaker: 'Meera' },
+        { text: 'Moving the iOS app to the new SwiftUI navigation feels risky in the same quarter as offline mode and is not approved for Q1.', timestamp: '00:05:40', speaker: 'Meera' },
+        { text: 'Apple is changing the push token format in February and the notification service still uses the old library.', timestamp: '00:06:10', speaker: 'Sanjay' },
+        { text: 'No owner for the notification service since Rohit left.', timestamp: '00:06:33', speaker: 'Sanjay' },
+        { text: 'Only two older Samsung devices are available in the device lab for QA testing release 4.9.', timestamp: '00:08:08', speaker: 'Arjun' },
+      ],
+      topics: ['Q1 mobile roadmap', 'Android crash rate', 'Offline mode', 'Push notifications', 'App store rating'],
+    },
+  },
 }

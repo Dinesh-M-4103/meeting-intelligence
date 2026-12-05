@@ -48,7 +48,9 @@ Question: rewrite follow-up into standalone question → embed → Chroma top-k
 JSON is camelCase. Errors: `{ "error": { "code": string, "message": string } }`.
 ```ts
 type Meeting = { id: string; title: string; createdAt: string; durationS: number;
-                 speakers: string[]; utteranceCount: number };
+                 speakers: string[]; utteranceCount: number;
+                 decisionCount: number; actionItemCount: number; riskCount: number };
+// the three counts are computed by the backend in the list query (0 when a meeting has no insights)
 type Utterance = { idx: number; speaker: string; startS: number; text: string };
 type Decision = { text: string; timestamp: string | null; speaker: string | null };
 type ActionItem = { task: string; owner: string | null; due: string | null; timestamp: string | null };
@@ -61,7 +63,8 @@ type ChatTurn = { role: "user" | "assistant"; content: string };
 type ChatRequest = { question: string; meetingIds: string[] | null; history: ChatTurn[] };
 type Citation = { ref: string; meetingId: string; meetingTitle: string; startS: number; endS: number;
                   speakers: string[]; text: string; score: number;
-                  utteranceStart: number; utteranceEnd: number };
+                  utteranceStart: number; utteranceEnd: number;
+                  focusUtteranceIdx: number };  // line in the range that best matches the cited sentence
 type ChatResponse = { answer: string; citations: Citation[]; grounded: boolean; notFound: boolean;
                       standaloneQuestion: string;
                       trace: Trace };
@@ -119,7 +122,7 @@ src/
 
 ## Backend rules (`backend/`)
 Python 3.12 · FastAPI · Pydantic v2 · pytest · ruff
-Commands (from backend/, venv active): `uvicorn app.main:app --reload` · `python -m pytest` · `python -m ruff check .` · `python -m ruff format .` · `python -m pip install -r requirements.txt` (use `python -m …`: the `pytest`/`pip` launcher .exe files are blocked on Windows)
+Commands (from backend/, venv active): `uvicorn app.main:app --reload` · `python -m pytest` · `python -m ruff check .` · `python -m ruff format .` · `python -m pip install -r requirements-dev.txt` (`requirements.txt` is runtime only, the Docker image installs just that; use `python -m …`: the `pytest`/`pip` launcher .exe files are blocked on Windows)
 
 Structure – use exactly this:
 ```
@@ -135,7 +138,8 @@ backend/
 │   └── db/              # repository.py (SQLite: meetings, utterances, insights)
 ├── tests/
 ├── pyproject.toml       # ruff (line length 100; rules E,F,I,B,UP,SIM) and pytest (testpaths = tests)
-├── requirements.txt
+├── requirements.txt       # runtime only
+├── requirements-dev.txt   # pytest, httpx, ruff; includes requirements.txt
 └── .env.example
 ```
 - Routers are thin: validate input, call a service, return a schema. No business logic in routes.

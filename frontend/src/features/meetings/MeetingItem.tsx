@@ -6,7 +6,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { AvatarStack } from '@/features/meetings/AvatarStack'
 import { useDeleteMeeting } from '@/features/meetings/useDeleteMeeting'
 import { cn } from '@/lib/cn'
-import { formatTime } from '@/lib/formatTime'
+import { formatDuration } from '@/lib/formatDuration'
 import { relativeDate } from '@/lib/relativeDate'
 
 type MeetingItemProps = { meeting: Meeting }
@@ -30,8 +30,7 @@ export function MeetingItem({ meeting }: MeetingItemProps) {
         <span className="truncate text-sm font-medium">{meeting.title}</span>
         <span className="flex items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
           <span>
-            {relativeDate(meeting.createdAt)} ·{' '}
-            <span className="font-mono tabular-nums">{formatTime(meeting.durationS)}</span>
+            {relativeDate(meeting.createdAt)} · {formatDuration(meeting.durationS)}
           </span>
           <AvatarStack names={meeting.speakers} />
         </span>

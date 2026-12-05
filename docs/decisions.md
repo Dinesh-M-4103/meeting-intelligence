@@ -112,7 +112,7 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **Limits:** `end_s` is the time of the last line in the chunk because utterances have no end time. Sentence splitting is a simple regex, so an abbreviation like "Dr." can cause a cut, but this only matters for utterances longer than a chunk. A single word longer than a chunk is kept whole. Numbers above come from three small samples; tune `CHUNK_MAX_CHARS` and `CHUNK_OVERLAP_TURNS` once retrieval can be evaluated.
 
 ### Embeddings: MiniLM via sentence-transformers, CPU-only torch
-- **What:** `app/rag/embeddings.py` wraps `all-MiniLM-L6-v2` (384 dims, normalised, batch 32, loaded lazily on first use and cached). Everything else uses the `Embedder` protocol; tests use `FakeEmbedder` (hashed bag-of-words), so no test downloads a model. Install torch from the CPU index first: `python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu`, then `requirements.txt`.
+- **What:** `app/rag/embeddings.py` wraps `all-MiniLM-L6-v2` (384 dims, normalised, batch 32, loaded lazily on first use and cached). Everything else uses the `Embedder` protocol; tests use `FakeEmbedder` (hashed bag-of-words), so no test downloads a model. Install torch from the CPU index first: `python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu`, then `requirements-dev.txt` (or `requirements.txt` for runtime only).
 - **Why:** free, local, no API key or rate limit, good enough for English meeting speech, and 384 dims keep the index small. The CPU wheel avoids a multi-GB CUDA download we cannot use on the free tier.
 - **Alternatives:** Gemini embeddings (network call per chunk, shares the free quota); a larger model such as bge-base (better recall, slower, 768 dims); Chroma's built-in ONNX embedder (fewer dependencies, but hides the model behind Chroma and is harder to fake).
 - **Limits:** about 256 tokens per input (the three samples peak at 226, see `python -m app.scripts.measure_chunks`); first call loads the model (about 1 s warm cache, longer on first download); English-centric.
@@ -223,3 +223,57 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **What:** deleting a meeting removes the SQLite rows first and the Chroma chunks second; a missing meeting is `404`. Uploads must end in `.txt` (415), be at most `MAX_UPLOAD_MB` (413, checked from the reported size and again while reading), decode as UTF-8 with an optional BOM (422), and parse (422 with the parser's code).
 - **Why this order:** if the second step fails, the leftover chunks belong to an unknown meeting and are ignored when answering; the other order could leave a meeting that looks fine but has no search index.
 - **Limits:** only the file name is checked for the type, not the content type, because browsers and OSes report `.txt` inconsistently. Orphaned chunks after a failed delete are not cleaned up until a start-up consistency check exists.
+
+## Citation focus line (`focusUtteranceIdx`)
+- **What:** each citation names the one transcript line it is about. After validation, the backend takes the answer sentence that carries `[Sn]` and picks the utterance inside the cited chunk with the most shared content words (stopwords ignored, speaker name counts; ties and no overlap go to the earliest). Insights sources already point at one line, so their focus is that line. The chip shows that line's speaker and time and the click scrolls to and highlights it.
+- **Why:** a chunk spans several turns, so "first speaker + chunk start" often labelled and opened the wrong line.
+- **Alternatives:** ask the LLM to cite line numbers (more tokens, more ways to be wrong); embed each sentence and compare (extra model calls); send the focus speaker/time in the contract (the frontend reads them from the quoted text instead, to keep the contract to one new field).
+- **Limits:** word overlap misses paraphrases, so it can pick a neighbouring line; the chip label is read from `Citation.text`, so it depends on the `[mm:ss] Speaker: text` format and falls back to the chunk's first speaker if that ever changes.
+
+## Home / Ask / Meeting routes and collapsible sidebar
+- **What:** `/` is a Home page that is always reachable (welcome screen when empty, otherwise meeting cards); `/ask` is the chat over all meetings; `/meetings/:id` is the meeting workspace and starts with the sidebar collapsed. The sidebar choice is saved in localStorage (every access wrapped in try/catch). The chat state lives above the router, so the conversation survives navigation.
+- **Why:** the old "/" switched between welcome and workspace depending on data, so it could not be reached once meetings existed.
+- **Alternatives:** the cards first fetched each meeting for its counts (N+1 requests); that was replaced, see "Insight counts on the meeting list" below.
+- **Limits:** none known beyond the browser-only checks.
+
+## Citation tooltip, chat actions, insights extras
+- **What:** the citation tooltip is rendered in a portal with `position: fixed` and placed from the chip's bounding box (above, flips below, kept 8px inside the viewport; recalculated on scroll/resize). It opens on hover and focus and Esc closes it. Copy, "New chat" (confirm above 2 messages) and the "/" shortcut are small additions to the chat. "Copy as Markdown" and the speaker talk-time bars are computed in the browser from data we already have (no LLM).
+- **Why:** an absolutely positioned tooltip is clipped by any panel with `overflow`, and these actions are cheap quality-of-life features.
+- **Alternatives:** a tooltip/popover library (new dependency, not allowed); the CSS Anchor Positioning API (not available in every browser yet). The tooltip position is set with `element.style` from a layout effect because it depends on measurements; there is no inline `style` prop in the JSX.
+- **Limits:** talk time is share of words, not of speaking time (the transcript has no end times); percentages are rounded and can add up to 99 or 101.
+
+## Insight counts on the meeting list (N+1 avoided)
+- **What:** `Meeting` (and so `MeetingDetail`) now has `decisionCount`, `actionItemCount` and `riskCount`. The repository reads them in the same query that lists the meetings: a LEFT JOIN on the stored insights JSON and SQLite's `json_array_length`, with 0 for a meeting that has no insights or no such list. The Home cards use them and no longer fetch each meeting.
+- **Why:** opening Home with N meetings made N extra requests, each one loading a whole transcript just to count three lists.
+- **Alternatives:** store the counts in their own columns (needs a migration and two places to keep in sync); count in Python after loading every insights row (still reads every JSON, only saves the requests). Counting in SQL keeps the insights table as the single source.
+- **Limits:** relies on the SQLite JSON functions (built in since 3.38 and in the Python 3.12 build used here) and on the stored camelCase keys (`decisions`, `actionItems`, `risks`); a test covers both.
+
+## Conversations per scope
+- **What:** the chat keeps a separate conversation for "all meetings" and for each meeting id, in one provider above the router. Switching meetings shows that meeting's own conversation; the history sent with a question (last 4 turns) comes only from the current scope; "New chat" clears only the current scope; deleting a meeting removes its conversation, and an answer that arrives after a reset is dropped. Each scope waits for its own answer, so two scopes can be loading at once.
+- **Why:** one shared thread showed meeting A's messages under meeting B and sent them to the backend as history for B's questions.
+- **Alternatives:** clear the chat on every navigation (loses the conversation when you open a citation); label each message with its meeting (still mixes history).
+- **Limits:** conversations live in memory only, so a page reload clears them all; a scope that is never reset or deleted keeps its messages until reload.
+
+## Grounded flag on the insights path
+- **What:** an answer from the insights route (summary, decisions, action items, risks) that is not "not found" counts as grounded even when it has no `[Sn]` citation. The RAG route is unchanged: no valid citation still means ungrounded.
+- **Why:** "Summarize the meeting" showed the "may not be fully supported" warning although it was written from the stored summary, which has no transcript line to cite.
+- **Alternatives:** cite the summary against some transcript line (a chip that points nowhere useful); only soften the warning text in the UI.
+- **Limits:** on this route the flag no longer proves that a transcript line backs each sentence; the notes themselves come from the extraction step, whose own grounding check is the only guard.
+
+## Docker packaging
+- **What:** the backend image installs CPU-only PyTorch first, then runtime-only `requirements.txt`, and downloads the embedding model at build time (`HF_HUB_OFFLINE=1` at run time), so the container needs no network except for Gemini and the first upload is fast. It runs as a non-root user with `/data` as a named volume and a `HEALTHCHECK` on `/api/health`. The frontend image builds the app (context = repo root, for `../samples`) and serves it with nginx, which forwards `/api` to the backend and falls back to `index.html` for client routes; the app uses a relative API URL there, so there is no CORS. Compose starts the frontend only after the backend is healthy.
+- **Why:** the default torch wheel adds gigabytes of unused CUDA libraries; a model downloaded at start-up makes the first run slow and fails offline; one origin avoids CORS settings.
+- **Alternatives:** a multi-stage build with a venv copy (smaller image, more Dockerfile); downloading the model into the volume on first start (smaller image, needs network at run time); one container with the API serving the static files (fewer containers, mixes two jobs).
+- **Limits:** the backend image also contains only `requirements.txt` (runtime); pytest, ruff and httpx live in `requirements-dev.txt`. Changing `EMBEDDING_MODEL` needs the same value as a build argument, and a new index. `GEMINI_API_KEY` comes from `backend/.env` through `env_file`, so it is visible in `docker inspect`.
+
+## Evaluation harness
+- **What:** `python -m evals.run` indexes the four sample meetings with the real embedding model and runs 16 questions (10 specific with an expected meeting and time range, 3 aggregate, 3 unanswerable) through the same search, relevance gate and router as the app, without calling the LLM. A chunk is a hit when it is from the expected meeting and its time span overlaps the expected range. `--answers` also runs the whole pipeline with Gemini and checks that a cited focus line lies inside the range. The report is `docs/eval-report.md`; notes written by hand below its marker survive a re-run.
+- **Why:** MIN_RELEVANCE, chunk size and the router were set by looking at a few examples; a repeatable run shows what a change does to them.
+- **Alternatives:** an LLM judge for answer quality (costs quota, adds its own errors); a larger public QA set (not about meetings with speakers and timestamps).
+- **Limits:** 16 questions on four short meetings is too small for fine comparisons: one question moves hit@1 by 10 points. The questions were written before the first run and were not tuned to it. All meetings are searched together, which is harder than searching one. The router test uses the original question only, not a rewritten follow-up.
+
+## README screenshots with Playwright
+- **What:** `scripts/screenshots.mjs` drives the installed Google Chrome (`channel: 'chrome'`) with `playwright`, a devDependency of `frontend/`, against the running Docker stack and writes `docs/screenshots/01…08-*.png`. Answers are real Gemini answers.
+- **Why:** the screenshots can be regenerated with one command instead of being taken by hand.
+- **Alternatives:** taking them manually; `@playwright/test` (a test runner we do not need); Playwright's own browser download (large, not needed when Chrome is installed).
+- **Limits:** needs Chrome and a running stack; answer wording changes between runs; the script lives outside `src/` and is not part of the test suite.

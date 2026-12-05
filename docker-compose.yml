@@ -1,0 +1,29 @@
+# docker compose up --build   ->   http://localhost:8080
+# Needs backend/.env with GEMINI_API_KEY (copy backend/.env.example).
+services:
+  backend:
+    build:
+      context: ./backend
+    env_file: backend/.env
+    environment:
+      # Fixed here so the settings in .env cannot point the container outside its volume.
+      DATA_DIR: /data
+      CORS_ORIGINS: http://localhost:8080
+    volumes:
+      - meeting-data:/data
+    restart: unless-stopped
+    # The HEALTHCHECK comes from the image (GET /api/health).
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  meeting-data:

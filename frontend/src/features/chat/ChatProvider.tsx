@@ -4,7 +4,7 @@ import { useChatState } from '@/features/chat/useChatState'
 
 type ChatProviderProps = { children: ReactNode }
 
-/** Keeps the conversation alive when navigating between the home and meeting pages. */
+/** Keeps one conversation per scope ("all" and each meeting) alive while navigating between pages. */
 export function ChatProvider({ children }: ChatProviderProps) {
   const state = useChatState()
   return <ChatContext.Provider value={state}>{children}</ChatContext.Provider>

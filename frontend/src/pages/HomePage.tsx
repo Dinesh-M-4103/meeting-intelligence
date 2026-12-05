@@ -1,53 +1,38 @@
-import { MousePointerClick } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
-import { RightPanel } from '@/components/layout/RightPanel'
-import { Sidebar } from '@/components/layout/Sidebar'
-import { EmptyState } from '@/components/ui/EmptyState'
-import { ChatPanel } from '@/features/chat/ChatPanel'
-import { MeetingList } from '@/features/meetings/MeetingList'
+import { MeetingGrid } from '@/features/meetings/MeetingGrid'
 import { MeetingsGate } from '@/features/meetings/MeetingsGate'
 import { useMeetings } from '@/features/meetings/useMeetings'
-import { useOpenTranscriptLine } from '@/features/transcript/useOpenTranscriptLine'
 import { UploadButton } from '@/features/upload/UploadButton'
+import { AskAllButton } from '@/features/welcome/AskAllButton'
+import { HomeHeader } from '@/features/welcome/HomeHeader'
 import { SampleMeetingsButton } from '@/features/welcome/SampleMeetingsButton'
 import { WelcomeHero } from '@/features/welcome/WelcomeHero'
 
+/** "/" – always reachable: the welcome screen when there are no meetings, otherwise the meeting cards. */
 export function HomePage() {
-  const { meetings, status } = useMeetings()
-  const openLine = useOpenTranscriptLine()
+  const { meetings } = useMeetings()
 
-  if (status !== 'ready' || meetings.length === 0) {
-    return (
-      <AppShell>
-        <MeetingsGate>
+  return (
+    <AppShell>
+      <MeetingsGate>
+        {meetings.length === 0 ? (
           <WelcomeHero>
             <UploadButton />
             <SampleMeetingsButton />
+            <AskAllButton disabled />
           </WelcomeHero>
-        </MeetingsGate>
-      </AppShell>
-    )
-  }
-
-  return (
-    <AppShell
-      sidebar={
-        <Sidebar title="Meetings" action={<UploadButton variant="secondary" size="sm" />}>
-          <MeetingList emptyAction={<UploadButton />} />
-        </Sidebar>
-      }
-      right={
-        <RightPanel>
-          <EmptyState
-            icon={MousePointerClick}
-            title="No meeting selected"
-            text="Select a meeting to see its insights and transcript."
-            className="py-8"
-          />
-        </RightPanel>
-      }
-    >
-      <ChatPanel onOpenCitation={(citation) => openLine(citation.meetingId, citation.utteranceStart)} />
+        ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+              <HomeHeader>
+                <UploadButton variant="secondary" />
+                <AskAllButton disabled={false} />
+              </HomeHeader>
+              <MeetingGrid meetings={meetings} />
+            </div>
+          </div>
+        )}
+      </MeetingsGate>
     </AppShell>
   )
 }

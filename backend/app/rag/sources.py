@@ -50,6 +50,7 @@ def rag_sources(hits: Sequence[SearchHit], titles: dict[str, str]) -> list[Sourc
             score=round(hit.similarity, 4),
             utterance_start=hit.utterance_start,
             utterance_end=hit.utterance_end,
+            focus_utterance_idx=hit.utterance_start,
         )
         time = _time_range(hit.start_s, hit.end_s)
         opening = f'<source id="{ref}" meeting="{_attr(title)}" time="{time}">'
@@ -137,6 +138,7 @@ class _MeetingNotes:
             score=INSIGHT_SCORE,
             utterance_start=line.idx,
             utterance_end=line.idx,
+            focus_utterance_idx=line.idx,
         )
         block = (
             f'<source id="{ref}" kind="{kind}" meeting="{_attr(self._title)}" time="{moment}">\n'

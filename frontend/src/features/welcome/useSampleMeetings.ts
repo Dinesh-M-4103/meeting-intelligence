@@ -3,7 +3,7 @@ import { SAMPLE_TRANSCRIPTS, getErrorMessage, uploadMeeting } from '@/api'
 import { useToast } from '@/components/ui/useToast'
 import { useMeetings } from '@/features/meetings/useMeetings'
 
-/** Uploads the three bundled sample transcripts one after another, then refreshes the meeting list. */
+/** Uploads the four bundled sample transcripts one after another, then refreshes the meeting list. */
 export function useSampleMeetings() {
   const { refresh } = useMeetings()
   const { showToast } = useToast()

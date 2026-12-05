@@ -44,6 +44,9 @@ class MeetingRecord:
     duration_s: int
     speakers: list[str]
     utterance_count: int
+    decision_count: int
+    action_item_count: int
+    risk_count: int
 
 
 @dataclass(frozen=True)
@@ -153,10 +156,16 @@ class Repository:
         return cursor.rowcount > 0
 
 
+# One query for everything a meeting card needs: the insight counts are read from the stored
+# insights JSON (camelCase keys), so listing N meetings is one query, not N + 1.
+# A meeting without insights, or without that list, counts 0.
 _MEETING_SELECT = (
     "SELECT m.id, m.title, m.created_at, m.duration_s, m.speakers,"
-    " (SELECT COUNT(*) FROM utterances u WHERE u.meeting_id = m.id) AS utterance_count"
-    " FROM meetings m"
+    " (SELECT COUNT(*) FROM utterances u WHERE u.meeting_id = m.id) AS utterance_count,"
+    " COALESCE(json_array_length(i.json, '$.decisions'), 0) AS decision_count,"
+    " COALESCE(json_array_length(i.json, '$.actionItems'), 0) AS action_item_count,"
+    " COALESCE(json_array_length(i.json, '$.risks'), 0) AS risk_count"
+    " FROM meetings m LEFT JOIN insights i ON i.meeting_id = m.id"
 )
 
 
@@ -168,4 +177,7 @@ def _to_record(row: sqlite3.Row) -> MeetingRecord:
         duration_s=row["duration_s"],
         speakers=json.loads(row["speakers"]),
         utterance_count=row["utterance_count"],
+        decision_count=row["decision_count"],
+        action_item_count=row["action_item_count"],
+        risk_count=row["risk_count"],
     )

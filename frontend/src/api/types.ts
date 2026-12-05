@@ -10,6 +10,10 @@ export type Meeting = {
   durationS: number
   speakers: string[]
   utteranceCount: number
+  /** Counted by the backend in the list query; 0 when the meeting has no insights. */
+  decisionCount: number
+  actionItemCount: number
+  riskCount: number
 }
 
 export type Utterance = { idx: number; speaker: string; startS: number; text: string }
@@ -55,6 +59,8 @@ export type Citation = {
   score: number
   utteranceStart: number
   utteranceEnd: number
+  /** The line inside [utteranceStart, utteranceEnd] that best supports the cited sentence. */
+  focusUtteranceIdx: number
 }
 
 export type Route = 'insights' | 'rag' | 'smalltalk'
