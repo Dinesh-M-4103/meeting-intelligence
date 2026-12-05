@@ -38,3 +38,33 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **What:** accept `.vtt` transcripts as well as `.txt`.
 - **Why later:** `.txt` with `[HH:MM:SS] Speaker: text` is enough for the demo; `.vtt` needs a second parser on the backend and in the mock.
 - **Limits:** the contract, backend parser, mock parser and upload validation would all change together.
+
+## Frontend scope (one-day project)
+
+### Scope cuts
+- **Cut:** the cross-meeting OverviewPanel (home page right panel shows a hint instead), `?t=` line state in the URL, MobileTabBar (small screens simply stack), the large drop area on the welcome screen (it has an Upload button; the drop area lives in the upload dialog), and tests beyond formatTime, Dropzone, ChatInput and CitationChip.
+- **Why:** one day for the whole project; chat with citations, insights and the transcript are the core of the demo.
+- **Later:** an overview of open action items across meetings; deep links to a transcript line that survive a refresh; a mobile tab bar; tests for `useChat`, `Message` and the upload flow. `CLAUDE.md` says every feature gets tests, so this is a known gap.
+- **Limits:** a jump to a transcript line is kept in router state, so it survives a refresh in the same tab but cannot be shared as a link. The 3-column layout needs 1024px; below that the panels stack.
+
+### Citation and timestamp clicks use router state
+- **What:** clicking a citation chip or an insight timestamp navigates to `/meetings/:id` with `{ jumpToIdx }` in the router state. The meeting page switches to the Transcript tab, scrolls to the line and highlights it for 2 seconds (a CSS animation that replays when the line remounts).
+- **Why:** no URL format to design, and the chat, insights and transcript features stay independent: the pages wire them together with callbacks.
+- **Alternatives:** `?t=<seconds>` query parameter (shareable, but cut for time); a global store.
+- **Limits:** see above.
+
+### The conversation lives in a provider, not in ChatPanel
+- **What:** `ChatProvider` holds messages, loading and error for the whole app; `ChatPanel` only chooses the scope (all meetings or this meeting).
+- **Why:** clicking a citation navigates to another page, which would otherwise remount the chat and lose the conversation.
+- **Alternatives:** one layout route containing the chat (fewer providers, but pages would no longer be one file per route).
+- **Limits:** one conversation for the whole app; it is not saved across a full page reload.
+
+### Native `<dialog>` for modals
+- **What:** `Dialog` uses the browser's `<dialog>` with `showModal()`.
+- **Why:** focus trapping, Esc and focus return come from the browser, so there is no custom focus code to maintain.
+- **Alternatives:** a custom portal with a hand-written focus trap.
+- **Limits:** jsdom does not implement `showModal`, so tests that open dialogs need a small stub.
+
+### Test tooling
+- **What:** Vitest + React Testing Library + jsdom. `@testing-library/dom` is installed too because Testing Library requires it as a peer dependency. Tests use `fireEvent` instead of `@testing-library/user-event`, and plain assertions instead of `jest-dom`, to avoid two more packages.
+- **Limits:** `fireEvent` does not simulate real typing or focus movement.

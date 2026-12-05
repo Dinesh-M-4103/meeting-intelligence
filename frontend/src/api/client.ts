@@ -13,6 +13,11 @@ export class ApiError extends Error {
   }
 }
 
+/** User-facing text for any error thrown by an API call. */
+export function getErrorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : 'Something went wrong. Try again.'
+}
+
 function isErrorEnvelope(body: unknown): body is { error: { code: string; message: string } } {
   if (typeof body !== 'object' || body === null || !('error' in body)) return false
   const { error } = body

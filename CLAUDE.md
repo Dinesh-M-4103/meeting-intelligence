@@ -96,10 +96,10 @@ src/
 ├── features/       # each feature owns its components + hooks
 │   ├── meetings/  upload/  chat/  insights/  transcript/  welcome/
 ├── components/
-│   ├── layout/     # AppShell, Header, Sidebar, RightPanel, MobileTabBar
+│   ├── layout/     # AppShell, Header, Sidebar, RightPanel
 │   └── ui/         # Button, Badge, Avatar, Tabs, Dialog, Spinner, Skeleton, EmptyState, Toast
-├── api/            # types.ts, client.ts, meetings.ts, chat.ts, mock/, index.ts
-├── lib/            # pure helpers: cn, formatTime, speakerColor, relativeDate
+├── api/            # types.ts, client.ts, meetings.ts, chat.ts, health.ts, samples.ts, mock/, index.ts
+├── lib/            # pure helpers: cn, formatTime, parseTimestamp, speakerColor, relativeDate, transcriptLink, loadStatus
 └── styles/         # index.css (Tailwind)
 ```
 - Pages compose features → features use components/ui → only `src/api` talks to the server.

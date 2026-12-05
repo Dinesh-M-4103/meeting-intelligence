@@ -25,3 +25,22 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Transcript line highlight: indigo-100 (dark: indigo-950) fading out over 2s. */
+@keyframes line-highlight {
+  from { background-color: #e0e7ff; }
+  to { background-color: transparent; }
+}
+
+@keyframes line-highlight-dark {
+  from { background-color: #1e1b4b; }
+  to { background-color: transparent; }
+}
+
+.line-highlight { animation: line-highlight 2s ease-out forwards; }
+.dark .line-highlight { animation-name: line-highlight-dark; }
+
+@media (prefers-reduced-motion: reduce) {
+  .line-highlight { animation: none; background-color: #e0e7ff; }
+  .dark .line-highlight { background-color: #1e1b4b; }
+}

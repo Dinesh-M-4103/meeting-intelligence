@@ -15,6 +15,6 @@ export const { listMeetings, getMeeting, uploadMeeting, deleteMeeting } = meetin
 export const { askQuestion } = chat
 export const { checkHealth } = health
 
-export { ApiError } from '@/api/client'
+export { ApiError, getErrorMessage } from '@/api/client'
 export { SAMPLE_TRANSCRIPTS } from '@/api/samples'
 export type * from '@/api/types'
