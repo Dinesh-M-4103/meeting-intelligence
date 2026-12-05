@@ -4,13 +4,15 @@
 
 # Meeting Intelligence
 
+[![CI](https://github.com/Dinesh-M-4103/meeting-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/Dinesh-M-4103/meeting-intelligence/actions/workflows/ci.yml)
+
 A conversational assistant for meeting transcripts: upload a transcript, get a summary, decisions, action items and risks, and ask questions that are answered with citations to the exact speaker and timestamp.
 
 ![Asking a question in the app: the answer cites Arjun at 01:52, and "How this answer was made" shows route, similarity and timings](docs/screenshots/03-chat-citation.png)
 
 ## Contents
 
-1. [Features](#features) · 2. [Quick start with Docker](#quick-start-with-docker) · 3. [Local development](#local-development-without-docker) · 4. [Architecture](#architecture) · 5. [RAG and LLM approach](#rag-and-llm-approach) · 6. [Key technical decisions](#key-technical-decisions) · 7. [Productionizing on AWS](#productionizing-on-aws) · 8. [Engineering standards](#engineering-standards) · 9. [How I used AI tools](#how-i-used-ai-tools) · 10. [Known limitations](#known-limitations) · 11. [What I would do with more time](#what-i-would-do-with-more-time)
+1. [Features](#features) · 2. [Quick start with Docker](#quick-start-with-docker) · 3. [Troubleshooting](#troubleshooting) · 4. [Local development](#local-development-without-docker) · 5. [Architecture](#architecture) · 6. [RAG and LLM approach](#rag-and-llm-approach) · 7. [Key technical decisions](#key-technical-decisions) · 8. [Productionizing on AWS](#productionizing-on-aws) · 9. [Engineering standards](#engineering-standards) · 10. [How I used AI tools](#how-i-used-ai-tools) · 11. [Known limitations](#known-limitations) · 12. [What I would do with more time](#what-i-would-do-with-more-time)
 
 ## Features
 
@@ -49,13 +51,24 @@ Open **http://localhost:8080**. Stop with `docker compose down` (add `-v` to als
 
 ### Try it
 
-1. Click **Try with sample meetings** on the empty home page (loads three samples), or **Upload** a file from [`samples/`](samples/). `mobile-app-roadmap-review.txt` is not part of the button; upload it by hand.
+1. Click **Try with sample meetings** on the empty home page (loads all four files from [`samples/`](samples/)), or **Upload** a file from that folder.
 2. Open a meeting and ask:
    - `Who is fixing MOB-517?` (specific question, RAG path, cited line)
    - `Why was read-only offline mode chosen over full sync?`
    - `What caused the checkout outage?` (needs the Incident Postmortem sample)
    - `What decisions were made across all meetings?` (switch the scope to **All meetings**, or open `/ask`)
    - `What is the weather in Paris?` (not in any transcript: "not found")
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| The backend does not start (the container keeps restarting) | `GEMINI_API_KEY` is missing or empty in `backend/.env`. `docker compose logs backend` shows `llm_not_configured` ("GEMINI_API_KEY is not set"). Set the key and run `docker compose up` again. |
+| `port is already allocated` / `address already in use` for 8080 | Another program uses port 8080. Stop it, or change the left side of `"8080:80"` under `frontend` in `docker-compose.yml` (for example `"8081:80"`) and open that port. |
+| The first `docker compose up --build` takes many minutes | It downloads CPU-only PyTorch and the embedding model (`pip install` alone took about 218 s here). Later builds use the Docker cache. |
+| `502 Bad Gateway` for about 20 s after start | The backend is loading the embedding model; nginx answers 502 until it is ready. Wait for `docker compose ps` to show `backend` as `healthy`, then reload. |
+| The app says "Wait a minute and try again" (`llm_rate_limited`) | The Gemini free tier hit its rate limit; the backend already retried 3 times. Wait a minute and ask again. A daily quota only resets the next day. |
+| "Cannot reach the server" in the app when running locally | The backend is not running on port 8000, or the page is not opened at exactly `http://localhost:5173` (`CORS_ORIGINS`). |
 
 ## Local development without Docker
 
@@ -326,7 +339,7 @@ JSON is camelCase. Errors always use `{ "error": { "code", "message" } }`. The f
 
 - With answers (`--answers`, one run, `gemini-3.5-flash-lite`): 14/16 passed; the cited focus line was inside the expected range for 8/10 specific questions; U1, U2 and U3 all ended as "not found".
 - Failures: S1 "Who is out on December 10th?" (retrieval miss, so "not found"); S3 (right chunk at rank 1, but the answer put two facts in one sentence with one citation and the focus line landed on the wrong one); S4, S6, S7 found at rank 2–3.
-- Tests: backend 348 passed (3 deselected: the optional real-model tests), frontend 107 passed; ruff, ESLint and `tsc` clean.
+- Tests: backend 348 passed (3 deselected: the optional real-model tests), frontend 109 passed; ruff, ESLint and `tsc` clean.
 
 ✍️ TO WRITE (owner): why these metrics and questions, how to read the numbers (10 specific questions is a small sample; one run of the LLM part), what you would measure next.
 
@@ -381,7 +394,7 @@ The full log (what / why / alternatives / limits) is in [`docs/decisions.md`](do
 **What's in place**
 - Frontend: TypeScript strict, no `any`, ESLint (type-aware, `no-console` as error) with `npm run lint`, Tailwind only (no inline styles), accessible components (labels, `aria-label` on icon buttons, visible focus), loading / empty / error state for every async view.
 - Backend: type hints everywhere, ruff (E, F, I, B, UP, SIM; line length 100), Pydantic v2 schemas, thin routers, `ingest/` and `rag/` never import FastAPI, every external call (Gemini, embeddings) behind one module so tests use fakes.
-- Tests: backend 348 passed (3 deselected), frontend 107 passed. Backend tests never call Gemini or download a model.
+- Tests: backend 348 passed (3 deselected), frontend 109 passed. Backend tests never call Gemini or download a model.
 - One error envelope for every failure: `{ "error": { "code", "message" } }`.
 - JSON logs with a request id.
 - API contract in one place (`CLAUDE.md`); a contract change updates the backend schemas, frontend types and mock together.

@@ -18,7 +18,7 @@ function estimateDuration(utterances: Utterance[]): number {
 
 function placeholderInsights(title: string, speakers: string[]): Insights {
   return {
-    summary: `${title}: a transcript with ${speakers.join(', ')}. Mock mode only generates insights for the three sample meetings.`,
+    summary: `${title}: a transcript with ${speakers.join(', ')}. Mock mode only generates insights for the four sample meetings.`,
     decisions: [],
     actionItems: [],
     risks: [],
@@ -26,7 +26,7 @@ function placeholderInsights(title: string, speakers: string[]): Insights {
   }
 }
 
-/** Builds the meeting the backend would return. The three sample files get their curated insights. */
+/** Builds the meeting the backend would return. The four sample files get their curated insights. */
 export function buildMeeting(fileName: string, text: string, utterances: Utterance[]): MeetingDetail {
   const sample = SAMPLE_TRANSCRIPTS.find((s) => s.text.trim() === text.trim())
   const meta = sample ? SAMPLE_META[sample.fileName] : undefined
