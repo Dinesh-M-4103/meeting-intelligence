@@ -1,0 +1,34 @@
+[00:00:08] Priya: Okay, let's get started. Today is Wednesday, December 2nd, and this is planning for Sprint 48. We have two weeks, ending Tuesday the 15th. Last sprint we shipped 34 points against a plan of 40.
+[00:00:41] Marcus: The miss was mostly SSO. PLAT-412 rolled over because the identity provider sandbox was down for three days.
+[00:01:05] Priya: Right. So for capacity, I'd like to plan 36 points this sprint, not 40. Any objection?
+[00:01:22] Elena: 36 works for me. Just so everyone knows, I'm off December 10th and 11th.
+[00:01:34] Tom: And I'm out Monday the 14th.
+[00:01:47] Priya: Okay, 36 points it is. First item is PLAT-412, the SSO work. Marcus, what's left?
+[00:02:10] Marcus: Two things: the SAML logout flow and the audit log entries. About 5 points. It's the only thing blocking Contoso from going live, so I want it merged by Friday, December 4th.
+[00:02:52] Priya: Then SSO goes first. Nothing else starts until PLAT-412 is in review. Everyone fine with that?
+[00:03:08] Tom: Fine. I can start testing as soon as it's in review.
+[00:04:15] Priya: Next, PLAT-431, CSV export for invoices. Customers have been asking for it since September. Elena, where are we?
+[00:04:40] Elena: Design is done. It has to be a background job because some accounts have more than 50,000 invoices, so we can't build the file inside the request. I estimate 8 points: 5 for the job and endpoint, 3 for the email with the download link.
+[00:05:31] Tom: What about file size? Northwind has about 120,000 invoice rows.
+[00:05:49] Elena: I'd stream the file to object storage and send a signed link. I'd expire the link after 24 hours.
+[00:06:12] Marcus: 24 hours is fine. I'd rather not go longer than that, it's financial data.
+[00:06:35] Priya: Okay, decision: background job, signed link, 24 hour expiry. And let's put it behind a feature flag, enabled for Northwind first.
+[00:06:58] Elena: Works for me. I'll have it ready for review by Wednesday the 9th, before I'm out. The flag will be called billing_export.
+[00:07:20] Tom: I'll need a test plan that includes the 120,000 row case. I can have that done by Tuesday, December 8th.
+[00:09:02] Priya: Next, PLAT-440, the dashboard load time. Marcus, you flagged this one.
+[00:09:20] Marcus: Yes. The p95 for the main dashboard is 4.2 seconds and our target is under 2. Most of that is one query on the usage table. I think we need an index and a cached rollup. That's 5 points.
+[00:10:11] Elena: Would upgrading to Postgres 16 help? I remember the planner improvements.
+[00:10:29] Marcus: Possibly, and that's what I wanted to propose: do the Postgres 16 upgrade this sprint, before the index work. But it's a big change and we'd need a maintenance window.
+[00:11:03] Elena: I'm nervous about doing it with two of us out. If it goes wrong on the 10th, I'm not here.
+[00:11:26] Priya: I don't want to decide that in this meeting. Marcus, can you write up the risks and a rollback plan? We'll revisit at the tech sync on Friday.
+[00:11:44] Marcus: Sure. I'll have that written up by Friday, December 4th.
+[00:12:05] Priya: In the meantime, the index and the cached rollup go ahead as planned. The upgrade stays a proposal, it's not approved.
+[00:14:30] Priya: Let me add it up. SSO is 5, the export is 8, the dashboard is 5, PLAT-447 notification preferences is 10, and we reserve 8 points for bug fixes. That's 36.
+[00:15:12] Tom: One more thing. The flaky checkout test failed 6 times out of 40 runs last week. Can someone own it?
+[00:15:30] Priya: Good catch, we shouldn't ignore that. It's about 2 points. Anyone?
+[00:15:41] Elena: I can't, I'm full with the export.
+[00:15:49] Marcus: Same here. Let's leave it unassigned and see if capacity opens up.
+[00:16:20] Priya: Okay. I'll post the sprint goals in the eng-planning channel today. Sprint review is Tuesday, December 15th at 2 p.m.
+[00:16:41] Elena: Are we sure Northwind should get the export first? They'll hit the 120,000 row case right away.
+[00:16:50] Priya: That's why they're first. I'll let their account manager know.
+[00:16:58] Priya: Great, thanks everyone.

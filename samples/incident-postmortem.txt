@@ -1,0 +1,35 @@
+[00:00:12] Aisha: Thanks for joining. This is the postmortem for INC-2291, the checkout outage on Tuesday, December 1st. We run these blameless, so we're here to understand the system, not to find a person. Jamal, can you walk us through the timeline?
+[00:00:40] Jamal: Sure. Release 2026.12.1 went out at 14:05 UTC. At 14:12 checkout error rates started climbing and peaked at 38% of requests returning 500s. We rolled back at 15:42 and error rates were back to normal by 15:47. So 95 minutes from first errors to recovery.
+[00:01:25] Sofia: The cause was the database connection pool. A config refactor in that release renamed the environment variable, so the service silently fell back to the default pool size of 20 instead of our production value of 100.
+[00:02:02] Aisha: The silent fallback is the part I want to dig into. Sofia, why didn't the service fail at startup?
+[00:02:15] Sofia: Because the default was valid. Nothing checks that the value is set explicitly. And the health check passed, because it doesn't use the pool under load.
+[00:02:47] Ben: From the support side, monitoring told us nothing. Our first signal was a customer ticket at 14:31, 19 minutes after the errors began. By the end we had 212 tickets.
+[00:03:20] Jamal: That's on the alerting. Our checkout alert only pages when the 5xx rate is above 50% for 10 minutes. At 38% it never fired.
+[00:03:41] Aisha: So we had two failures: a config change that failed silently, and an alert threshold too loose to catch a partial outage. Ben, what was the impact?
+[00:04:05] Ben: About 1,840 failed checkouts. Finance estimates roughly $61,000 in lost revenue, though some customers retried successfully later, so that's an upper bound.
+[00:04:38] Dev: Why did it take 71 minutes between the first ticket and the rollback? That's 14:31 to 15:42.
+[00:04:55] Jamal: Honestly, we first suspected the payment provider. We spent about 40 minutes reading their status page and our logs for their API before somebody checked the pool metrics.
+[00:05:30] Sofia: There's also no dashboard for pool saturation. I found it by querying Prometheus directly.
+[00:05:52] Aisha: Okay, let's talk about fixes. First, alerting. Jamal, what do you propose?
+[00:06:08] Jamal: Page when the checkout 5xx rate is above 5% for 3 minutes. I checked the last 90 days and that would have given us two false alarms in total, and it would have caught this incident at 14:15.
+[00:06:42] Aisha: Any objections? No? Then that's decided: 5% for 3 minutes. Jamal owns it, by Monday, December 7th.
+[00:07:05] Jamal: Fine. I'll also add a pool saturation panel to the checkout dashboard while I'm in there.
+[00:07:30] Sofia: Second, config validation. I'd add a CI check that fails the build when a required production setting like DB_POOL_SIZE is missing, and warns when a value changes by more than 50% in either direction.
+[00:08:04] Aisha: Agreed. That's ticket OPS-873. Sofia, can you get it done by Friday, December 11th?
+[00:08:15] Sofia: Yes, the 11th is realistic.
+[00:08:40] Dev: Third, I'd like us to stop shipping on Fridays. A freeze on production deploys from Friday noon to Monday morning.
+[00:09:02] Jamal: This incident was a Tuesday though. A Friday freeze wouldn't have prevented it.
+[00:09:20] Ben: It would help support, though. Friday evening incidents are the worst for us.
+[00:09:45] Aisha: I hear both. I don't think we have the data to decide. Dev, can you pull the incident count by weekday for the last six months and bring it to the December 17th review?
+[00:10:10] Dev: Yes, I'll have it for the review on the 17th.
+[00:10:35] Aisha: Fourth, canary deploys. Jamal, we've talked about this before.
+[00:10:50] Jamal: The checkout service should go to 10% of traffic for 15 minutes before it goes to 100%, with automatic rollback if the error rate rises. I'd guess about a week of work. It's ticket OPS-880.
+[00:11:25] Aisha: Decision: canary deploys are required for the checkout service. Jamal, I don't want to commit to a date before it's sized, so please bring an estimate to the ops sync next Thursday, December 10th.
+[00:11:48] Jamal: Will do.
+[00:12:00] Ben: On customer communication, I'd like to send an apology and a credit to the 212 customers who contacted us. Is that approved?
+[00:12:18] Aisha: Yes. A $25 credit for each of the 212, which comes to $5,300.
+[00:12:50] Dev: Confirmed, that's within my budget.
+[00:13:05] Ben: I'll send the emails by tomorrow, Friday the 4th.
+[00:13:30] Sofia: One more thing. The rollback steps weren't written down anywhere. We figured them out as we went. Someone should add them to the runbook.
+[00:13:48] Aisha: Agreed, but let's see who has time, so I'll leave that one open. I'll publish the final postmortem document tomorrow.
+[00:14:10] Aisha: Thanks everyone. The postmortem goes out on Friday.
