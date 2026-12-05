@@ -1,0 +1,13 @@
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-multipart==0.0.34
+pytest==9.2.0
+httpx==0.29.0
+ruff==0.17.6
+# Install CPU-only torch first, see .env.example (Embeddings).
+sentence-transformers==6.3.0
+chromadb==1.5.9
+numpy==2.5.5
+google-genai==3.7.0
