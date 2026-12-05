@@ -58,12 +58,26 @@ def test_a_relevant_question_is_answered_with_validated_citations(ingested: Inge
     assert citation.meeting_title == "Sprint Planning"
     assert citation.start_s <= citation.end_s
     assert citation.utterance_start <= citation.utterance_end
+    assert citation.utterance_start <= citation.focus_utterance_idx <= citation.utterance_end
     assert citation.speakers and citation.text.startswith("[")
     assert 0 < citation.score <= 1
     assert response.trace.route == "rag"
     assert response.trace.chunks_considered > 0
     assert response.trace.top_similarity is not None
     assert response.standalone_question == POSTGRES_QUESTION
+
+
+def test_a_rag_citation_focuses_the_line_that_matches_its_sentence(ingested: Ingested) -> None:
+    deps, detail = ingested
+
+    response, _ = _ask(deps, ["Elena is nervous about the upgrade while two people are out [S1]."])
+
+    citation = response.citations[0]
+    stored = deps.repo.get_meeting(detail.id)
+    assert stored is not None
+    focus = next(u for u in stored.utterances if u.idx == citation.focus_utterance_idx)
+    assert citation.utterance_start < citation.utterance_end
+    assert focus.speaker == "Elena" and "nervous" in focus.text
 
 
 def test_the_prompt_has_numbered_sources_with_meeting_and_time(ingested: Ingested) -> None:
@@ -344,6 +358,7 @@ def test_the_insights_path_builds_sources_from_item_timestamps(ingested: Ingeste
     line = next(u for u in stored.utterances if u.start_s == 107)
     assert (first.ref, first.meeting_id, first.start_s, first.end_s) == ("S1", detail.id, 107, 107)
     assert (first.utterance_start, first.utterance_end) == (line.idx, line.idx)
+    assert first.focus_utterance_idx == line.idx
     assert first.speakers == ["Priya"] and first.text.startswith("[01:47] Priya:")
     assert [c.ref for c in response.citations] == ["S1", "S2", "S3"]
     assert response.grounded
@@ -535,4 +550,5 @@ def test_the_response_serialises_to_the_camel_case_contract(ingested: Ingested) 
         "score",
         "utteranceStart",
         "utteranceEnd",
+        "focusUtteranceIdx",
     }

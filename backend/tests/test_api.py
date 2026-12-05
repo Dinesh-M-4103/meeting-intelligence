@@ -253,7 +253,7 @@ def test_chat_returns_a_camel_case_response_with_citations(
     assert body["grounded"] is True and body["notFound"] is False
     assert set(body["citations"][0]) == {
         "ref", "meetingId", "meetingTitle", "startS", "endS", "speakers", "text", "score",
-        "utteranceStart", "utteranceEnd",
+        "utteranceStart", "utteranceEnd", "focusUtteranceIdx",
     }  # fmt: skip
     assert body["citations"][0]["meetingId"] == meeting_id
     assert body["trace"]["route"] == "rag"

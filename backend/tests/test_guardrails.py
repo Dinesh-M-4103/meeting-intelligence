@@ -1,7 +1,17 @@
+import re
+
 import pytest
 
 from app.errors import AppError
-from app.rag.guardrails import cited_refs, is_not_found, strip_invalid_refs, validate_question
+from app.ingest.parser import Utterance
+from app.rag.guardrails import (
+    best_utterance,
+    cited_refs,
+    is_not_found,
+    sentence_for_ref,
+    strip_invalid_refs,
+    validate_question,
+)
 from app.rag.prompts import NOT_FOUND_MESSAGE
 
 
@@ -76,3 +86,52 @@ def test_too_long_questions_are_invalid_and_the_limit_is_inclusive() -> None:
 
     assert (error.value.code, error.value.status) == ("invalid_question", 422)
     assert "100" in error.value.message
+
+
+# --- focus line ---------------------------------------------------------------------
+
+
+def _words(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text))
+
+
+def test_sentence_for_ref_returns_the_citing_sentence_without_markers() -> None:
+    answer = "Priya set 36 points [S1]. Marcus owns the write-up [S2][S3].\n- Tom tests it [S4]"
+
+    assert _words(sentence_for_ref(answer, "S1")) == "Priya set 36 points"
+    assert _words(sentence_for_ref(answer, "S3")) == "Marcus owns the write up"
+    assert _words(sentence_for_ref(answer, "s4")) == "Tom tests it"
+    assert sentence_for_ref(answer, "S9") == ""
+
+
+def test_a_citation_after_the_full_stop_belongs_to_the_previous_sentence() -> None:
+    assert _words(sentence_for_ref("Marcus owns it. [S1]", "S1")) == "Marcus owns it"
+
+
+LINES = [
+    Utterance(4, "Priya", 10, "Okay, let's get started on planning."),
+    Utterance(5, "Elena", 20, "I'm nervous about the Postgres upgrade."),
+    Utterance(6, "Marcus", 30, "I'll write up the rollback plan by Friday."),
+]
+
+
+def test_best_utterance_picks_the_line_with_the_most_shared_words() -> None:
+    assert best_utterance("Marcus will write the rollback plan", LINES) == 6
+    assert best_utterance("Elena is nervous about the upgrade", LINES) == 5
+
+
+def test_best_utterance_ignores_stopwords() -> None:
+    # Only "the", "is", "of" and "to" overlap with line 4 and 5; none of them count.
+    assert best_utterance("what is the plan of the thing to do", [LINES[1], LINES[0]]) == 5
+    assert best_utterance("the is of to", LINES) == 4
+
+
+def test_best_utterance_breaks_ties_with_the_earliest_line() -> None:
+    twins = [Utterance(7, "Tom", 1, "Ship it."), Utterance(8, "Tom", 2, "Ship it.")]
+
+    assert best_utterance("ship it", twins) == 7
+    assert best_utterance("nothing in common", LINES) == 4
+
+
+def test_best_utterance_without_candidates_is_none() -> None:
+    assert best_utterance("anything", []) is None

@@ -17,8 +17,8 @@ export function MessageList({ messages, loading, error, onRetry, onOpenCitation 
   const endRef = useAutoScroll(messages.length + (loading ? 1 : 0) + (error ? 1 : 0))
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div role="log" aria-live="polite" className="mx-auto flex w-full max-w-180 flex-col gap-6 p-4">
+    <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+      <div role="log" aria-live="polite" className="mx-auto flex w-full max-w-180 min-w-0 flex-col gap-6 p-4 wrap-anywhere">
         {messages.map((message) => (
           <Message key={message.id} message={message} onOpenCitation={onOpenCitation} />
         ))}

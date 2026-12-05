@@ -13,6 +13,7 @@ const citation: Citation = {
   score: 0.86,
   utteranceStart: 6,
   utteranceEnd: 6,
+  focusUtteranceIdx: 6,
 }
 
 describe('CitationChip', () => {
@@ -20,6 +21,21 @@ describe('CitationChip', () => {
     render(<CitationChip citation={citation} onSelect={vi.fn()} />)
 
     expect(screen.getByRole('button').textContent).toBe('S1 · Priya · 04:12')
+  })
+
+  it('shows the speaker and time of the focus line, not of the chunk start', () => {
+    const chunk: Citation = {
+      ...citation,
+      speakers: ['Priya', 'Arjun'],
+      startS: 8,
+      text: '[00:08] Priya: Okay, let us start.\n[00:21] Arjun: I can take the SSO work.',
+      utteranceStart: 10,
+      utteranceEnd: 11,
+      focusUtteranceIdx: 11,
+    }
+    render(<CitationChip citation={chunk} onSelect={vi.fn()} />)
+
+    expect(screen.getByRole('button').textContent).toBe('S1 · Arjun · 00:21')
   })
 
   it('puts the quoted text in a tooltip linked to the button', () => {

@@ -55,6 +55,8 @@ export type Citation = {
   score: number
   utteranceStart: number
   utteranceEnd: number
+  /** The line inside [utteranceStart, utteranceEnd] that best supports the cited sentence. */
+  focusUtteranceIdx: number
 }
 
 export type Route = 'insights' | 'rag' | 'smalltalk'

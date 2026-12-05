@@ -47,7 +47,7 @@ export function HomePage() {
         </RightPanel>
       }
     >
-      <ChatPanel onOpenCitation={(citation) => openLine(citation.meetingId, citation.utteranceStart)} />
+      <ChatPanel onOpenCitation={(citation) => openLine(citation.meetingId, citation.focusUtteranceIdx)} />
     </AppShell>
   )
 }

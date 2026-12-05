@@ -1,5 +1,6 @@
 import { ApiError } from '@/api/client'
 import type { ChatRequest, ChatResponse, Citation, MeetingDetail } from '@/api/types'
+import { formatTime } from '@/lib/formatTime'
 import { delay } from '@/api/mock/delay'
 import { retrieve, type Hit } from '@/api/mock/search'
 import { readMeetings } from '@/api/mock/store'
@@ -18,10 +19,11 @@ function toCitation({ meeting, utterance, matches }: Hit, position: number): Cit
     startS: utterance.startS,
     endS: next ? next.startS : meeting.durationS,
     speakers: [utterance.speaker],
-    text: utterance.text,
+    text: `[${formatTime(utterance.startS)}] ${utterance.speaker}: ${utterance.text}`,
     score: Math.min(0.95, Math.round((0.5 + matches * 0.12) * 100) / 100),
     utteranceStart: utterance.idx,
     utteranceEnd: utterance.idx,
+    focusUtteranceIdx: utterance.idx,
   }
 }
 

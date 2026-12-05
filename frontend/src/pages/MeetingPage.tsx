@@ -59,7 +59,7 @@ export function MeetingPage() {
       <ChatPanel
         meetingId={id}
         meetingTitle={meeting?.title}
-        onOpenCitation={(citation) => openLine(citation.meetingId, citation.utteranceStart)}
+        onOpenCitation={(citation) => openLine(citation.meetingId, citation.focusUtteranceIdx)}
       />
     </AppShell>
   )

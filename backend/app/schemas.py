@@ -88,6 +88,7 @@ class Citation(CamelModel):
     score: float
     utterance_start: int
     utterance_end: int
+    focus_utterance_idx: int  # the line in the range that best supports the cited sentence
 
 
 class Trace(CamelModel):

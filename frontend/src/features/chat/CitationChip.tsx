@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import type { Citation } from '@/api'
+import { focusLine } from '@/lib/focusLine'
 import { formatTime } from '@/lib/formatTime'
 
 type CitationChipProps = {
@@ -7,10 +8,10 @@ type CitationChipProps = {
   onSelect: (citation: Citation) => void
 }
 
-/** "S1 · Priya · 04:12". Hover or focus shows the quoted text; click opens that moment in the transcript. */
+/** "S1 · Arjun · 00:21": the speaker and time of the line that supports the sentence. Hover or focus shows the quoted text; click opens that moment in the transcript. */
 export function CitationChip({ citation, onSelect }: CitationChipProps) {
   const tooltipId = useId()
-  const speaker = citation.speakers[0] ?? 'Unknown'
+  const line = focusLine(citation)
 
   return (
     <span className="group relative inline-block">
@@ -20,7 +21,7 @@ export function CitationChip({ citation, onSelect }: CitationChipProps) {
         onClick={() => onSelect(citation)}
         className="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs text-zinc-700 transition-colors duration-150 ease-out hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
       >
-        {citation.ref} · {speaker} · <span className="font-mono tabular-nums">{formatTime(citation.startS)}</span>
+        {citation.ref} · {line.speaker} · <span className="font-mono tabular-nums">{formatTime(line.startS)}</span>
       </button>
       <span
         id={tooltipId}

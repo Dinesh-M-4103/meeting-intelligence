@@ -61,7 +61,8 @@ type ChatTurn = { role: "user" | "assistant"; content: string };
 type ChatRequest = { question: string; meetingIds: string[] | null; history: ChatTurn[] };
 type Citation = { ref: string; meetingId: string; meetingTitle: string; startS: number; endS: number;
                   speakers: string[]; text: string; score: number;
-                  utteranceStart: number; utteranceEnd: number };
+                  utteranceStart: number; utteranceEnd: number;
+                  focusUtteranceIdx: number };  // line in the range that best matches the cited sentence
 type ChatResponse = { answer: string; citations: Citation[]; grounded: boolean; notFound: boolean;
                       standaloneQuestion: string;
                       trace: Trace };
