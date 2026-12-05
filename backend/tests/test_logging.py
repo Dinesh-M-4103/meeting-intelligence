@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.logging import configure_logging
 from app.main import create_app
+from app.rag.pipeline import RagDeps
 
 
 def log_lines(capsys: pytest.CaptureFixture[str]) -> list[dict[str, object]]:
@@ -16,9 +17,9 @@ def log_lines(capsys: pytest.CaptureFixture[str]) -> list[dict[str, object]]:
 
 
 def test_each_request_logs_one_json_line(
-    capsys: pytest.CaptureFixture[str], settings: Settings
+    capsys: pytest.CaptureFixture[str], settings: Settings, deps: RagDeps
 ) -> None:
-    client = TestClient(create_app(settings))
+    client = TestClient(create_app(settings, deps))
 
     response = client.get("/api/health")
 

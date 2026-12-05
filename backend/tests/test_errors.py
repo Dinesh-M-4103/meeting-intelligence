@@ -77,3 +77,21 @@ def test_unexpected_error_returns_a_generic_envelope(app: FastAPI, client: TestC
     assert response.json()["error"]["code"] == "internal_error"
     assert "hunter2" not in response.text
     assert response.headers["X-Request-ID"]
+
+
+def test_an_unexpected_error_still_carries_cors_headers(app: FastAPI) -> None:
+    def crash() -> None:
+        raise RuntimeError("kaboom")
+
+    app.add_api_route("/api/crash", crash)
+    origin = "http://localhost:5173"
+
+    response = TestClient(app, raise_server_exceptions=False).get(
+        "/api/crash", headers={"Origin": origin}
+    )
+
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "internal_error"
+    assert response.headers["access-control-allow-origin"] == origin
+    assert "kaboom" not in response.text
+    assert response.headers["X-Request-ID"]

@@ -37,11 +37,15 @@ def cited_refs(answer: str) -> list[str]:
 
 
 def strip_invalid_refs(answer: str, valid: set[str]) -> str:
-    """Remove citations to sources that were not provided, so the UI never shows a dead link."""
+    """Remove citations to sources that were not provided, so the UI never shows a dead link.
+
+    Grouped citations such as "[S1, S2]" are rewritten as "[S1][S2]": the UI shows one chip per
+    single marker.
+    """
 
     def keep_valid(match: re.Match[str]) -> str:
         kept = [r.upper() for r in _REF.findall(match.group(1)) if r.upper() in valid]
-        return f"[{', '.join(kept)}]" if kept else ""
+        return "".join(f"[{ref}]" for ref in kept)
 
     stripped = _CITATION_GROUP.sub(keep_valid, answer)
     return re.sub(r"[ \t]+([.,;:!?])", r"\1", re.sub(r"[ \t]{2,}", " ", stripped)).strip()

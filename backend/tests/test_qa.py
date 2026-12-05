@@ -165,6 +165,7 @@ def test_citations_in_every_supported_form_are_collected(ingested: Ingested) -> 
 
     refs = [c.ref for c in response.citations]
     assert refs == sorted(set(refs)) and "S1" in refs
+    assert "[S1, S2]" not in response.answer  # the UI only renders single [S#] markers
 
 
 def test_the_not_found_sentence_from_the_model_sets_not_found(ingested: Ingested) -> None:

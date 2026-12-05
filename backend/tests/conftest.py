@@ -24,8 +24,8 @@ def settings() -> Settings:
 
 
 @pytest.fixture
-def app(settings: Settings) -> FastAPI:
-    return create_app(settings)
+def app(settings: Settings, deps: RagDeps) -> FastAPI:
+    return create_app(settings, deps)
 
 
 @pytest.fixture

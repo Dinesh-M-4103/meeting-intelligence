@@ -1,9 +1,11 @@
 import logging
+from collections.abc import Awaitable, Callable
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.errors import AppError
 from app.logging import REQUEST_ID_HEADER, get_request_id
@@ -43,6 +45,20 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
     return error_response("validation_error", f"Invalid request. {detail}", 422)
 
 
+async def catch_unexpected_errors(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Turn any unhandled exception into the 500 envelope from inside the CORS middleware.
+
+    Starlette runs the `Exception` handler outside every middleware, so a 500 made there would
+    have no CORS headers and the browser would hide it behind a generic network error.
+    """
+    try:
+        return await call_next(request)
+    except Exception as exc:
+        return await handle_unexpected_error(request, exc)
+
+
 async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     # The stack trace goes to the log only; the client gets a generic message.
     logger.error("unhandled exception", exc_info=exc)
@@ -58,3 +74,4 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, handle_http_exception)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, handle_validation_error)  # type: ignore[arg-type]
     app.add_exception_handler(Exception, handle_unexpected_error)
+    app.add_middleware(BaseHTTPMiddleware, dispatch=catch_unexpected_errors)

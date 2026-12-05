@@ -76,7 +76,7 @@ Endpoints:
 - `GET /api/meetings/:id` → MeetingDetail
 - `DELETE /api/meetings/:id` → 204
 - `POST /api/chat` → ChatResponse
-- `GET /api/health` → { status: "ok" }
+- `GET /api/health` → { status: "ok" | "degraded", modelLoaded: boolean, dbReachable: boolean } (503 when degraded)
 
 Changing the contract = update this section, backend schemas, frontend types and the
 frontend mock **in the same change**. Ask me first.

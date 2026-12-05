@@ -206,3 +206,20 @@ Short log of technical decisions: what / why / alternatives / limits.
 
 ### Answer quality with `gemini-3.5-flash-lite`
 - The model sometimes answers "not found" although the source holds the answer ("Who owns the CSV export?"), and its answers to the same question vary between runs even at temperature 0.1. The prompt allows combining lines and asks for a partial answer instead of "not found", which fixed "Who owns PLAT-412?". A larger model, or an evaluation set to tune the prompt, is the next step.
+
+### API layer: thin routes, services built once at start-up, blocking work in the thread pool
+- **What:** `api/meetings.py` and `api/chat.py` only validate input (file type, size, UTF-8, request shape), call `rag/`, and return schemas. A `RagDeps` bundle (SQLite repository, Chroma store, MiniLM embedder, Gemini client) is created once in the FastAPI lifespan, and the embedding model is loaded there, so the first upload is not slow. `create_app(settings, deps)` takes fakes for tests. Routes are plain `def`, so FastAPI runs them in its thread pool and embedding or Gemini calls never block the event loop. Until the services exist, routes answer `503 not_ready`.
+- **Why:** one place builds the services, tests swap them without patching, and the sync-route thread pool is the simplest way to keep a slow call from freezing other requests.
+- **Alternatives:** `async def` routes with `run_in_threadpool` around every call (more code for the same effect); a dependency-injection library; creating the services on the first request (slow first upload, and a failure shows up late).
+- **Limits:** the thread pool has a default size of 40, which is enough here. A missing `GEMINI_API_KEY` stops the server at start-up with a clear message instead of failing later. SQLite uses one shared connection, so the repository holds a lock around every method; writes are serialised, which is fine for a single-user demo.
+
+### Health reports readiness, not only liveness
+- **What:** `GET /api/health` returns `{ status, modelLoaded, dbReachable }`: `200 "ok"` when the model is loaded and the database answers, `503 "degraded"` otherwise. The contract in `CLAUDE.md`, the backend schema, the frontend type and the mock were updated together.
+- **Why:** a container health check and the UI banner then mean "can serve requests", not just "the process exists".
+- **Alternatives:** always 200 with flags (a plain `curl -f` health check would never fail); separate `/live` and `/ready` endpoints (more surface for one app).
+- **Limits:** the model is loaded before the server accepts requests, so "degraded" mostly shows a broken database or a start-up still in progress.
+
+### Delete order and upload checks
+- **What:** deleting a meeting removes the SQLite rows first and the Chroma chunks second; a missing meeting is `404`. Uploads must end in `.txt` (415), be at most `MAX_UPLOAD_MB` (413, checked from the reported size and again while reading), decode as UTF-8 with an optional BOM (422), and parse (422 with the parser's code).
+- **Why this order:** if the second step fails, the leftover chunks belong to an unknown meeting and are ignored when answering; the other order could leave a meeting that looks fine but has no search index.
+- **Limits:** only the file name is checked for the type, not the content type, because browsers and OSes report `.txt` inconsistently. Orphaned chunks after a failed delete are not cleaned up until a start-up consistency check exists.

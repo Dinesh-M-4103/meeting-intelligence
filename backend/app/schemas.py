@@ -11,7 +11,9 @@ class CamelModel(BaseModel):
 
 
 class HealthResponse(CamelModel):
-    status: Literal["ok"]
+    status: Literal["ok", "degraded"]
+    model_loaded: bool
+    db_reachable: bool
 
 
 class Decision(CamelModel):

@@ -23,6 +23,11 @@ _WORD = re.compile(r"\w+")
 class Embedder(Protocol):
     model_name: str
 
+    @property
+    def loaded(self) -> bool: ...
+
+    def warm_up(self) -> None: ...
+
     def embed_documents(self, texts: list[str]) -> list[list[float]]: ...
 
     def embed_query(self, text: str) -> list[float]: ...
@@ -34,6 +39,14 @@ class MiniLMEmbedder:
     def __init__(self, model_name: str) -> None:
         self.model_name = model_name
         self._model = None
+
+    @property
+    def loaded(self) -> bool:
+        return self._model is not None
+
+    def warm_up(self) -> None:
+        """Load the model now, so the first request does not pay for it."""
+        self._load()
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         if not texts:
@@ -66,6 +79,10 @@ class FakeEmbedder:
     """Deterministic hashed bag-of-words vectors: texts that share words are similar."""
 
     model_name = FAKE_MODEL_NAME
+    loaded = True
+
+    def warm_up(self) -> None:
+        """Nothing to load."""
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         return [self.embed_query(text) for text in texts]

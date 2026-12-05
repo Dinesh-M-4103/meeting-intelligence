@@ -1,5 +1,8 @@
 // Mirrors the API contract in the root CLAUDE.md. Change both together.
 
+/** GET /api/health. A 503 with status "degraded" means the model or database is not ready. */
+export type Health = { status: 'ok' | 'degraded'; modelLoaded: boolean; dbReachable: boolean }
+
 export type Meeting = {
   id: string
   title: string

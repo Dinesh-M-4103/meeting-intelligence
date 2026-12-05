@@ -27,7 +27,8 @@ def test_strip_invalid_refs_removes_only_unknown_sources() -> None:
 
     assert strip_invalid_refs("Fact [S1][S9].", valid) == "Fact [S1]."
     assert strip_invalid_refs("Fact [S9].", valid) == "Fact."
-    assert strip_invalid_refs("Fact [S1, S9, S2].", valid) == "Fact [S1, S2]."
+    assert strip_invalid_refs("Fact [S1, S9, S2].", valid) == "Fact [S1][S2]."
+    assert strip_invalid_refs("Fact [S1; S2] and [s2].", valid) == "Fact [S1][S2] and [S2]."
     assert strip_invalid_refs("Fact one [S7]. Fact two [S2].", valid) == "Fact one. Fact two [S2]."
 
 

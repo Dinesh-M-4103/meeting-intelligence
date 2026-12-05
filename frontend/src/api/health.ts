@@ -1,6 +1,7 @@
 import { request } from '@/api/client'
+import type { Health } from '@/api/types'
 
-/** GET /api/health – resolves when the backend is up, rejects with ApiError otherwise. */
-export function checkHealth(): Promise<{ status: 'ok' }> {
-  return request<{ status: 'ok' }>('/api/health')
+/** GET /api/health – resolves when the backend is ready (model loaded, database reachable). */
+export function checkHealth(): Promise<Health> {
+  return request<Health>('/api/health')
 }
