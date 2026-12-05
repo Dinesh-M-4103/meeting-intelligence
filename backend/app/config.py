@@ -9,18 +9,16 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 class Settings(BaseSettings):
     """All configuration, read from environment variables or backend/.env."""
 
-    model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
-    )
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-2.5-flash"
     embedding_model: str = "all-MiniLM-L6-v2"
     data_dir: Path = Path("./data")
 
-    chunk_max_chars: int = Field(default=1000, gt=0)
+    chunk_max_chars: int = Field(default=800, gt=0)
     chunk_overlap_turns: int = Field(default=1, ge=0)
-    top_k: int = Field(default=6, gt=0)
+    top_k: int = Field(default=5, gt=0)
     min_relevance: float = Field(default=0.3, ge=0, le=1)
 
     max_upload_mb: int = Field(default=2, gt=0)
@@ -42,9 +40,7 @@ class Settings(BaseSettings):
     def normalize_log_level(cls, value: str) -> str:
         level = value.upper()
         if level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
-            raise ValueError(
-                "log_level must be DEBUG, INFO, WARNING, ERROR or CRITICAL"
-            )
+            raise ValueError("log_level must be DEBUG, INFO, WARNING, ERROR or CRITICAL")
         return level
 
     @property

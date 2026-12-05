@@ -40,20 +40,14 @@ async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
     return error_response(exc.code, exc.message, exc.status)
 
 
-async def handle_http_exception(
-    request: Request, exc: StarletteHTTPException
-) -> JSONResponse:
+async def handle_http_exception(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     code, message = _HTTP_ERRORS.get(exc.status_code, ("http_error", str(exc.detail)))
     return error_response(code, message, exc.status_code, headers=exc.headers)
 
 
-async def handle_validation_error(
-    request: Request, exc: RequestValidationError
-) -> JSONResponse:
+async def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     first = exc.errors()[0]
-    field = ".".join(
-        str(part) for part in first["loc"] if part not in ("body", "query")
-    )
+    field = ".".join(str(part) for part in first["loc"] if part not in ("body", "query"))
     detail = f"{field}: {first['msg']}" if field else first["msg"]
     return error_response("validation_error", f"Invalid request. {detail}", 422)
 

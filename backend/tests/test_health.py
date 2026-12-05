@@ -28,9 +28,7 @@ def test_a_safe_client_request_id_is_kept(client: TestClient) -> None:
 
 
 def test_an_unsafe_client_request_id_is_replaced(client: TestClient) -> None:
-    response = client.get(
-        "/api/health", headers={"X-Request-ID": "bad id\twith spaces"}
-    )
+    response = client.get("/api/health", headers={"X-Request-ID": "bad id\twith spaces"})
 
     assert response.headers["X-Request-ID"] != "bad id\twith spaces"
     assert response.status_code == 200

@@ -113,7 +113,7 @@ src/
 
 ## Backend rules (`backend/`)
 Python 3.12 · FastAPI · Pydantic v2 · pytest · ruff
-Commands (from backend/, venv active): `uvicorn app.main:app --reload` · `pytest` · `ruff check .` · `ruff format .`
+Commands (from backend/, venv active): `uvicorn app.main:app --reload` · `python -m pytest` · `python -m ruff check .` · `python -m ruff format .` · `python -m pip install -r requirements.txt` (use `python -m …`: the `pytest`/`pip` launcher .exe files are blocked on Windows)
 
 Structure – use exactly this:
 ```
@@ -128,6 +128,7 @@ backend/
 │   ├── rag/             # embeddings.py, vector_store.py, llm.py, prompts.py, guardrails.py, pipeline.py
 │   └── db/              # repository.py (SQLite: meetings, utterances, insights)
 ├── tests/
+├── pyproject.toml       # ruff (line length 100; rules E,F,I,B,UP,SIM) and pytest (testpaths = tests)
 ├── requirements.txt
 └── .env.example
 ```

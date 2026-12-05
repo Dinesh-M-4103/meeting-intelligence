@@ -33,13 +33,11 @@ def get_request_id() -> str | None:
 
 
 class JsonFormatter(logging.Formatter):
-    """One JSON object per line: ts, level, msg, request_id, plus extra fields and any stack trace."""
+    """One JSON object per line: ts, level, msg, request_id, extra fields, stack trace if any."""
 
     def format(self, record: logging.LogRecord) -> str:
         entry: dict[str, object] = {
-            "ts": datetime.fromtimestamp(record.created, UTC).isoformat(
-                timespec="milliseconds"
-            ),
+            "ts": datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds"),
             "level": record.levelname,
             "msg": record.getMessage(),
             "request_id": get_request_id(),
@@ -76,7 +74,7 @@ def _incoming_request_id(scope: Scope) -> str | None:
 
 
 class RequestContextMiddleware:
-    """Gives each request an id (X-Request-ID), returns it, and logs method, path, status and duration."""
+    """Gives each request an id (X-Request-ID), returns it, and logs it with its duration."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app

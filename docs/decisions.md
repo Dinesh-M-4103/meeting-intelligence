@@ -81,7 +81,7 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **What:** one `Settings` class in `app/config.py`, read from environment variables or `backend/.env`, cached by `get_settings()`. The Gemini key is a `SecretStr`; `CORS_ORIGINS` is a comma-separated list; invalid values (for example `MIN_RELEVANCE=1.5`) stop startup.
 - **Why:** typed, validated config with every variable documented once in `.env.example`.
 - **Alternatives:** `os.environ` calls spread through the code (no validation); python-dotenv alone.
-- **Limits:** the chunk settings (`CHUNK_MAX_CHARS`, `CHUNK_OVERLAP_TURNS`) and defaults (`TOP_K=6`, `MIN_RELEVANCE=0.3`, `GEMINI_MODEL=gemini-2.5-flash`) are first guesses to tune once chunking and retrieval exist.
+- **Limits:** the chunk settings (`CHUNK_MAX_CHARS=800`, `CHUNK_OVERLAP_TURNS=1`) and defaults (`TOP_K=5`, `MIN_RELEVANCE=0.3`, `GEMINI_MODEL=gemini-2.5-flash`) are first guesses to tune once chunking and retrieval exist. 800 characters because MiniLM reads about 256 tokens and each chunk also gets a context header.
 
 ### JSON logs with a request id
 - **What:** one JSON object per line (`ts`, `level`, `msg`, `request_id`, extra fields). A small ASGI middleware sets `X-Request-ID` (it keeps a safe client-sent id, otherwise makes one) and logs method, path, status and duration. Uvicorn's own logs go through the same formatter.
@@ -93,3 +93,11 @@ Short log of technical decisions: what / why / alternatives / limits.
 - **What:** `AppError(code, message, status)` plus handlers for HTTP errors (unknown route, wrong method), validation errors and unexpected exceptions; all return `{ "error": { "code", "message" } }`. Unexpected errors log the stack trace and return a generic message.
 - **Why:** the frontend handles one shape, and internal details never reach the client.
 - **Limits:** validation errors report only the first problem.
+
+### Transcript parser: one utterance per line, strict format
+- **What:** `app/ingest/parser.py` turns `[HH:MM:SS] Speaker: text` (or `[MM:SS]`) lines into utterances. Every line stays its own utterance; a line without a timestamp is appended to the previous one. A first `Title: ...` line (or the file name) gives the title. Unusable input raises `ParseError` (`empty_transcript` or `invalid_format`); odd but usable input (backwards times, skipped lines) is kept and reported in `warnings`.
+- **Why one utterance per line:** citations must point at exact lines, so we do not merge consecutive lines of the same speaker. Grouping into chunks is the chunker's job and can change without touching the stored transcript.
+- **Why a strict format:** one documented format is predictable and cheap to test, and a wrong guess about an unknown format would silently produce wrong citations. A malformed line that starts like a timestamp (`[75:10] ...`) is skipped with a warning instead of being glued onto the previous line.
+- **Alternatives:** guessing many formats (Zoom, Teams, WebVTT, SRT); an LLM to structure free text (slow, costly, can invent timestamps).
+- **Also:** the text is cleaned before parsing (BOM and zero-width characters removed anywhere, every Unicode line break splits a line), and plain lines that follow a skipped line are skipped too, so words are never credited to the wrong speaker. A speaker line with an empty body keeps the next lines as its text.
+- **Limits:** only the bracket format, `.txt` only (WebVTT is a later idea); timestamps below 60 for minutes and seconds; a speaker name is at most 60 characters and cannot contain a colon; warnings beyond 10 per kind are only counted.

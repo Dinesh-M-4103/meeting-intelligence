@@ -4,9 +4,7 @@ from fastapi.testclient import TestClient
 from app.api.errors import AppError
 
 
-def add_route(
-    app: FastAPI, path: str, handler, methods: list[str] | None = None
-) -> None:
+def add_route(app: FastAPI, path: str, handler, methods: list[str] | None = None) -> None:
     app.add_api_route(path, handler, methods=methods or ["GET"])
 
 
@@ -53,9 +51,7 @@ def test_wrong_method_returns_the_envelope_with_405(client: TestClient) -> None:
     assert response.json()["error"]["code"] == "method_not_allowed"
 
 
-def test_validation_error_returns_the_envelope(
-    app: FastAPI, client: TestClient
-) -> None:
+def test_validation_error_returns_the_envelope(app: FastAPI, client: TestClient) -> None:
     def needs_number(limit: int) -> dict[str, int]:
         return {"limit": limit}
 
@@ -69,9 +65,7 @@ def test_validation_error_returns_the_envelope(
     assert "limit" in error["message"]
 
 
-def test_unexpected_error_returns_a_generic_envelope(
-    app: FastAPI, client: TestClient
-) -> None:
+def test_unexpected_error_returns_a_generic_envelope(app: FastAPI, client: TestClient) -> None:
     def crash() -> None:
         raise RuntimeError("secret database password is hunter2")
 
