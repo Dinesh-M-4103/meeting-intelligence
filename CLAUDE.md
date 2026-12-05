@@ -122,7 +122,7 @@ src/
 
 ## Backend rules (`backend/`)
 Python 3.12 · FastAPI · Pydantic v2 · pytest · ruff
-Commands (from backend/, venv active): `uvicorn app.main:app --reload` · `python -m pytest` · `python -m ruff check .` · `python -m ruff format .` · `python -m pip install -r requirements.txt` (use `python -m …`: the `pytest`/`pip` launcher .exe files are blocked on Windows)
+Commands (from backend/, venv active): `uvicorn app.main:app --reload` · `python -m pytest` · `python -m ruff check .` · `python -m ruff format .` · `python -m pip install -r requirements-dev.txt` (`requirements.txt` is runtime only, the Docker image installs just that; use `python -m …`: the `pytest`/`pip` launcher .exe files are blocked on Windows)
 
 Structure – use exactly this:
 ```
@@ -138,7 +138,8 @@ backend/
 │   └── db/              # repository.py (SQLite: meetings, utterances, insights)
 ├── tests/
 ├── pyproject.toml       # ruff (line length 100; rules E,F,I,B,UP,SIM) and pytest (testpaths = tests)
-├── requirements.txt
+├── requirements.txt       # runtime only
+├── requirements-dev.txt   # pytest, httpx, ruff; includes requirements.txt
 └── .env.example
 ```
 - Routers are thin: validate input, call a service, return a schema. No business logic in routes.

@@ -1,0 +1,13 @@
+# Used by the frontend image (build context = repository root). Backend has its own in backend/.
+**/.env
+**/node_modules
+**/.venv
+**/data
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+.git
+.claude
+backend
+docs

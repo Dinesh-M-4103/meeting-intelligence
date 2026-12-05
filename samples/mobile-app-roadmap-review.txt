@@ -1,0 +1,37 @@
+Title: Mobile App Roadmap Review
+[00:00:05] Kavya: Okay, let's start. Goal today is to lock the Q1 mobile roadmap and sort out the offline mode question.
+[00:00:21] Arjun: Before that, quick status. The crash rate on Android went up to 2.1 percent after release 4.8. It's mostly MOB-517, the image cache bug on older Samsung devices.
+[00:00:48] Kavya: How bad is that for users?
+[00:00:56] Arjun: About 9,000 users hit it last week. It's our top crash by far.
+[00:01:14] Meera: That needs to go first. We can't add features while the crash rate is above 1 percent.
+[00:01:30] Kavya: Agreed. Decision: MOB-517 is the top priority, and no new feature work starts on Android until the crash rate is back under 1 percent.
+[00:01:52] Arjun: I'll take MOB-517. I can have a fix in review by Wednesday, December 9th.
+[00:02:10] Kavya: Great. Next, offline mode. Sanjay, where are we?
+[00:02:18] Sanjay: We have two options. Option A is full offline sync with conflict resolution, roughly six weeks.
+   Option B is read-only offline, where cached data is viewable but edits need a connection, about two weeks.
+[00:02:55] Meera: Customers mostly asked to view their orders on flights and in basements. I don't think they need offline editing yet.
+[00:03:12] Sanjay: Option B also avoids the whole conflict-resolution problem, which is where most of the risk is.
+[00:03:30] Kavya: Let's go with Option B, read-only offline, for Q1. We can revisit full sync in Q2 if usage justifies it.
+[00:03:47] Sanjay: Okay. I'll write the technical design for read-only offline by Friday, December 11th.
+[00:04:05] Meera: One concern. If cached data is stale, users might see an old order status and call support.
+[00:04:20] Sanjay: We can show a "last updated" timestamp on every cached screen.
+[00:04:31] Kavya: Good, add that to the design. Meera, can you check with support how many calls are about order status today?
+[00:04:44] Meera: Yes, I'll get those numbers from the support team by next Monday.
+[00:05:02] Arjun: Something else. Should we move the iOS app to the new SwiftUI navigation? It would clean up a lot of old code.
+[00:05:20] Kavya: How long would that take?
+[00:05:26] Arjun: Probably three to four weeks, and it touches every screen.
+[00:05:40] Meera: That feels risky in the same quarter as offline mode. I'd rather not.
+[00:05:52] Kavya: Let's not decide that today. Arjun, maybe bring a smaller proposal next month, but it's not approved for Q1.
+[00:06:10] Sanjay: Also, push notifications. Apple is changing the token format in February, and our notification service still uses the old library.
+[00:06:28] Kavya: Who owns the notification service now?
+[00:06:33] Sanjay: Honestly, nobody since Rohit left. Someone needs to look at it before February.
+[00:06:47] Kavya: That's a problem. Let's flag it as a risk and I'll raise ownership with engineering leadership.
+[00:07:02] Meera: Last thing from me, the app store rating dropped from 4.5 to 4.2 this month. Most one-star reviews mention the crash.
+[00:07:20] Kavya: So fixing MOB-517 should help the rating too. Let's track the rating weekly.
+[00:07:34] Meera: I'll add the rating and crash rate to the weekly dashboard starting this Friday.
+[00:07:50] Kavya: Release plan: release 4.9 with the crash fix on December 16th, and read-only offline in release 5.0 at the end of January.
+[00:08:08] Arjun: December 16th works if QA can test on the older Samsung devices. We only have two of them in the device lab.
+[00:08:22] Sanjay: We could use a cloud device farm for that.
+[00:08:30] Kavya: Okay. Decision: we use a cloud device farm for the Samsung testing. Arjun, please set it up.
+[00:08:42] Arjun: Will do, I'll have it ready by December 10th.
+[00:08:55] Kavya: Great, that's everything. Thanks all.
