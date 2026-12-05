@@ -52,6 +52,9 @@ class Meeting(CamelModel):
     duration_s: int
     speakers: list[str]
     utterance_count: int
+    decision_count: int
+    action_item_count: int
+    risk_count: int
 
 
 class Utterance(CamelModel):
@@ -88,6 +91,7 @@ class Citation(CamelModel):
     score: float
     utterance_start: int
     utterance_end: int
+    focus_utterance_idx: int  # the line in the range that best supports the cited sentence
 
 
 class Trace(CamelModel):

@@ -1,6 +1,7 @@
 import { SendHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/Button'
+import { useSlashFocus } from '@/features/chat/useSlashFocus'
 
 type ChatInputProps = {
   onSend: (text: string) => void
@@ -14,6 +15,7 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
   const [value, setValue] = useState('')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const wasDisabled = useRef(false)
+  useSlashFocus(textareaRef)
 
   // Put the cursor back after an answer arrives.
   useEffect(() => {
@@ -61,7 +63,7 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
             <SendHorizontal size={16} aria-hidden="true" />
           </Button>
         </div>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">Enter to send · Shift+Enter for a new line</p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">Enter to send · Shift+Enter for a new line · / to focus</p>
       </div>
     </form>
   )

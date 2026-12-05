@@ -1,0 +1,16 @@
+{"id": "S1", "type": "specific", "route": "rag", "question": "Who is out on December 10th?", "meeting": "sprint-planning", "from": "00:01:22", "to": "00:01:34", "note": "known hard case: the date is spelled out in a short line"}
+{"id": "S2", "type": "specific", "route": "rag", "question": "Why did PLAT-412 roll over from the last sprint?", "meeting": "sprint-planning", "from": "00:00:41", "to": "00:00:41"}
+{"id": "S3", "type": "specific", "route": "rag", "question": "How long should the CSV export download link stay valid?", "meeting": "sprint-planning", "from": "00:05:49", "to": "00:06:35"}
+{"id": "S4", "type": "specific", "route": "rag", "question": "What caused the checkout outage?", "meeting": "incident-postmortem", "from": "00:01:25", "to": "00:02:15"}
+{"id": "S5", "type": "specific", "route": "rag", "question": "How much revenue was lost in the incident?", "meeting": "incident-postmortem", "from": "00:04:05", "to": "00:04:05"}
+{"id": "S6", "type": "specific", "route": "rag", "question": "At what error rate will the new checkout alert page someone?", "meeting": "incident-postmortem", "from": "00:06:08", "to": "00:06:42"}
+{"id": "S7", "type": "specific", "route": "rag", "question": "Why can't Pulse 2.0 launch on January 5th?", "meeting": "product-launch-sync", "from": "00:02:15", "to": "00:03:10"}
+{"id": "S8", "type": "specific", "route": "rag", "question": "What is wrong with CSV exports in the beta?", "meeting": "product-launch-sync", "from": "00:01:28", "to": "00:01:52"}
+{"id": "S9", "type": "specific", "route": "rag", "question": "Why was read-only offline mode chosen over full sync?", "meeting": "mobile-app-roadmap-review", "from": "00:02:18", "to": "00:03:30"}
+{"id": "S10", "type": "specific", "route": "rag", "question": "Who owns the push notification service?", "meeting": "mobile-app-roadmap-review", "from": "00:06:10", "to": "00:06:47"}
+{"id": "A1", "type": "aggregate", "route": "insights", "question": "What decisions were made across the meetings?"}
+{"id": "A2", "type": "aggregate", "route": "insights", "question": "List all action items"}
+{"id": "A3", "type": "aggregate", "route": "insights", "question": "What risks were raised?"}
+{"id": "U1", "type": "unanswerable", "route": "rag", "question": "What is the company vacation policy?"}
+{"id": "U2", "type": "unanswerable", "route": "rag", "question": "Who won the football match last night?"}
+{"id": "U3", "type": "unanswerable", "route": "rag", "question": "What is the budget for the launch webinar?", "note": "near miss: the webinar is discussed, its budget is not"}

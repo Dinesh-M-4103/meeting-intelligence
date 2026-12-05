@@ -1,6 +1,7 @@
 import { AlertTriangle, Info } from 'lucide-react'
 import type { Citation } from '@/api'
 import { AnswerText } from '@/features/chat/AnswerText'
+import { CopyAnswerButton } from '@/features/chat/CopyAnswerButton'
 import type { ChatMessage } from '@/features/chat/useChatState'
 import { TracePanel } from '@/features/chat/TracePanel'
 
@@ -37,7 +38,10 @@ export function Message({ message, onOpenCitation }: MessageProps) {
           This answer may not be fully supported by the transcript.
         </p>
       )}
-      <TracePanel response={response} />
+      <div className="flex flex-col items-start gap-1">
+        <CopyAnswerButton content={message.content} citations={response.citations} />
+        <TracePanel response={response} />
+      </div>
     </div>
   )
 }

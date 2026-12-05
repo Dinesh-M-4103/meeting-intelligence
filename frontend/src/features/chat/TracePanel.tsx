@@ -17,7 +17,13 @@ export function TracePanel({ response }: TracePanelProps) {
         <p>
           Searched for: <span className="text-zinc-700 dark:text-zinc-300">{standaloneQuestion}</span>
         </p>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+          <dt>Route</dt>
+          <dd>
+            <span className="text-zinc-700 dark:text-zinc-300">{trace.route}</span> · {trace.routeReason}
+          </dd>
+          <dt>Top similarity</dt>
+          <dd className={MONO}>{trace.topSimilarity === null ? '–' : trace.topSimilarity.toFixed(2)}</dd>
           <dt>Retrieval</dt>
           <dd className={MONO}>{trace.retrievalMs} ms</dd>
           <dt>Language model</dt>
@@ -32,11 +38,11 @@ export function TracePanel({ response }: TracePanelProps) {
         ) : (
           <ul className="flex flex-col gap-1">
             {citations.map((c) => (
-              <li key={c.ref} className="flex justify-between gap-4">
+              <li key={c.ref} className="flex min-w-0 justify-between gap-4">
                 <span>
                   {c.ref} · {c.speakers.join(', ')} · <span className={MONO}>{formatTime(c.startS)}</span> · {c.meetingTitle}
                 </span>
-                <span className={MONO}>score {c.score.toFixed(2)}</span>
+                <span className={`${MONO} shrink-0`}>score {c.score.toFixed(2)}</span>
               </li>
             ))}
           </ul>

@@ -10,7 +10,7 @@ export function Sidebar({ title, action, children }: SidebarProps) {
   return (
     <aside
       aria-label={title}
-      className="flex max-h-72 min-h-0 shrink-0 flex-col border-b border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 lg:max-h-none lg:w-70 lg:border-r lg:border-b-0"
+      className="flex min-h-0 w-full shrink-0 flex-col border-b border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 lg:w-70 lg:border-r lg:border-b-0"
     >
       <div className="flex shrink-0 items-center justify-between gap-2 p-4">
         <h2 className="text-sm font-medium">{title}</h2>

@@ -23,6 +23,9 @@ def list_meetings(deps: RagDeps) -> list[Meeting]:
             duration_s=m.duration_s,
             speakers=m.speakers,
             utterance_count=m.utterance_count,
+            decision_count=m.decision_count,
+            action_item_count=m.action_item_count,
+            risk_count=m.risk_count,
         )
         for m in deps.repo.list_meetings()
     ]

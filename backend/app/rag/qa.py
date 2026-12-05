@@ -2,11 +2,18 @@
 
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.errors import AppError
 from app.rag import prompts
-from app.rag.guardrails import cited_refs, is_not_found, strip_invalid_refs, validate_question
+from app.rag.guardrails import (
+    best_utterance,
+    cited_refs,
+    is_not_found,
+    sentence_for_ref,
+    strip_invalid_refs,
+    validate_question,
+)
 from app.rag.llm import LLMResult
 from app.rag.pipeline import RagDeps
 from app.rag.prompts import NOT_FOUND_MESSAGE
@@ -75,8 +82,11 @@ def answer_question(
         notes = _insights_context(deps, meeting_ids)
         if notes is not None:
             text = _generate(deps, decision, notes, standalone, usage)
-            outcome = _validate(text, notes.sources)
+            outcome = _validate(text, notes.sources, deps)
             if not outcome.not_found:
+                # The notes (summary, decisions, ...) were extracted from the transcript, and the
+                # summary has no transcript line to cite, so a missing citation is not a warning.
+                outcome = replace(outcome, grounded=True)
                 return _respond(outcome, standalone, decision, notes, usage, started)
             reason = f"{decision.reason}; insights had no answer, used rag"
         else:
@@ -98,7 +108,9 @@ def _answer_from_chunks(
         outcome = _Outcome(NOT_FOUND_MESSAGE, [], True, True)
         return _respond(outcome, question, decision, context, usage, started)
     text = _generate(deps, decision, context, question, usage)
-    return _respond(_validate(text, context.sources), question, decision, context, usage, started)
+    return _respond(
+        _validate(text, context.sources, deps), question, decision, context, usage, started
+    )
 
 
 def _standalone_question(
@@ -173,14 +185,28 @@ def _generate(
     return result.text
 
 
-def _validate(text: str, sources: list[Source]) -> _Outcome:
+def _validate(text: str, sources: list[Source], deps: RagDeps) -> _Outcome:
     """Keep only citations to sources we provided; the not-found sentence cancels citations."""
     if is_not_found(text):
         return _Outcome(NOT_FOUND_MESSAGE, [], True, True)
     by_ref = {s.citation.ref: s.citation for s in sources}
-    citations = [by_ref[ref] for ref in cited_refs(text) if ref in by_ref]
     answer = strip_invalid_refs(text, set(by_ref))
+    citations = [_with_focus(by_ref[ref], answer, deps) for ref in cited_refs(answer)]
     return _Outcome(answer, citations, bool(citations), False)
+
+
+def _with_focus(citation: Citation, answer: str, deps: RagDeps) -> Citation:
+    """Point the citation at the line of its chunk that best matches the sentence citing it."""
+    if citation.utterance_start == citation.utterance_end:
+        return citation
+    meeting = deps.repo.get_meeting(citation.meeting_id)
+    if meeting is None:
+        return citation
+    in_range = [
+        u for u in meeting.utterances if citation.utterance_start <= u.idx <= citation.utterance_end
+    ]
+    focus = best_utterance(sentence_for_ref(answer, citation.ref), in_range)
+    return citation if focus is None else citation.model_copy(update={"focus_utterance_idx": focus})
 
 
 def _no_context() -> _Context:

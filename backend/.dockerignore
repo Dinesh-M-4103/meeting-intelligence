@@ -1,0 +1,10 @@
+# Keep secrets, local data and caches out of the image; only app/ and requirements.txt are copied.
+.env
+.venv
+data
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+tests
+evals
