@@ -1,0 +1,30 @@
+[00:00:10] Nadia: Morning all. It's Friday, December 4th, and this is the launch sync for Pulse 2.0. Today I want to lock the launch date and the checklist. If we launch on January 12th we have 39 days.
+[00:00:34] Oliver: Engineering status: we're feature-complete except for sharing permissions, which should land by December 18th. The beta has been running with 120 teams for three weeks and the crash-free rate is 99.4%.
+[00:01:05] Hannah: And the beta NPS is 41, up from 32 on the old version. People like the new dashboard builder. The main complaint is export.
+[00:01:28] Oliver: Right, that's PULSE-318. CSV exports time out above 20,000 rows. 14 of the 120 beta teams have hit it. I'd call it a launch blocker.
+[00:01:52] Nadia: Agreed, PULSE-318 is a launch blocker. Oliver, can you commit to a fix by the code freeze?
+[00:02:03] Oliver: Yes. What's the freeze date, though? I assumed Tuesday, January 5th.
+[00:02:15] Nadia: Okay, now the date. Carlos, you suggested launching on January 5th?
+[00:02:30] Carlos: I did, to get ahead of the January sales kickoffs. But that's the same day as code freeze in Oliver's plan, so it's not realistic.
+[00:02:52] Rui: And half of sales is out until January 4th. If we launch on the 5th, nobody will be trained.
+[00:03:10] Nadia: So: code freeze Tuesday, January 5th, launch Tuesday, January 12th. Any objections? No? Good, that's decided.
+[00:03:40] Hannah: For design, we owe the launch page and three in-app tour screens. I'll deliver final assets by Friday, December 18th.
+[00:04:05] Carlos: Marketing plan: a blog post and an email to our 14,000 subscribers on launch day, and a webinar on Thursday, January 14th at 11 a.m. Pacific. My target is 300 registrations.
+[00:04:40] Nadia: Webinar on the 14th at 11 Pacific, confirmed. Carlos, can you open registration by December 21st?
+[00:04:58] Carlos: Yes, December 21st.
+[00:05:20] Carlos: Press: I'd like to brief two trade publications under embargo the week of January 4th. I need the beta numbers and a customer quote.
+[00:05:44] Rui: I can get a quote from Fabrikam. They're one of our heaviest beta users.
+[00:06:05] Nadia: Great. Rui, a quote from Fabrikam by Friday, December 11th, please.
+[00:06:30] Carlos: Now pricing. I'd like to propose a new Team Plus tier at $39 per seat at launch, alongside the current $29 plan. Beta users keep asking for advanced permissions.
+[00:07:00] Rui: I like the idea, but sales has no material for a new tier and I can't pitch it in a week. I'd want at least three weeks of training.
+[00:07:24] Hannah: There's also the pricing page. A third tier means redesigning it, which is about four days of work.
+[00:07:48] Nadia: I don't think we can decide that today. Carlos, can you bring a short proposal with the expected revenue impact to next Friday's sync, December 11th? Until then, existing plans stay unchanged.
+[00:08:15] Carlos: Okay, I'll bring it on the 11th.
+[00:08:40] Oliver: Two gaps in readiness. The help center articles for the new dashboard builder aren't written, and support isn't on this call. And 2,300 accounts have custom dashboards that need a migration guide.
+[00:09:05] Nadia: I'll take the migration guide and have a draft by Friday, January 8th.
+[00:09:25] Oliver: I can write the technical section of the guide by Wednesday, December 23rd.
+[00:10:20] Hannah: One more risk. The dashboard builder is slow in Safari with more than 30 widgets. We measured 3 seconds to render.
+[00:10:45] Oliver: Known issue, PULSE-341. It's not a blocker. I'd ship with a warning at 30 widgets and optimize after launch.
+[00:11:10] Nadia: Okay, decision: PULSE-341 is not a blocker. We ship with the warning and fix it in the first post-launch sprint.
+[00:11:35] Nadia: Let me recap. Freeze January 5th, launch January 12th, webinar January 14th, PULSE-318 is a blocker, and the Team Plus tier comes back on the 11th.
+[00:11:55] Nadia: I'll send the launch checklist to everyone this afternoon. Thanks all.

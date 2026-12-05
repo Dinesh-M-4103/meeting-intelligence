@@ -9,4 +9,6 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // Lets the dev server read the shared sample transcripts in ../samples.
+  server: { fs: { allow: ['..'] } },
 })

@@ -1,0 +1,65 @@
+// Mirrors the API contract in the root CLAUDE.md. Change both together.
+
+export type Meeting = {
+  id: string
+  title: string
+  createdAt: string
+  durationS: number
+  speakers: string[]
+  utteranceCount: number
+}
+
+export type Utterance = { idx: number; speaker: string; startS: number; text: string }
+
+export type Decision = { text: string; timestamp: string | null; speaker: string | null }
+
+export type ActionItem = {
+  task: string
+  owner: string | null
+  due: string | null
+  timestamp: string | null
+}
+
+export type Insights = {
+  summary: string
+  decisions: Decision[]
+  actionItems: ActionItem[]
+  topics: string[]
+}
+
+export type MeetingDetail = Meeting & { utterances: Utterance[]; insights: Insights }
+
+export type ChatTurn = { role: 'user' | 'assistant'; content: string }
+
+export type ChatRequest = {
+  question: string
+  meetingIds: string[] | null
+  history: ChatTurn[]
+}
+
+export type Citation = {
+  ref: string
+  meetingId: string
+  meetingTitle: string
+  startS: number
+  endS: number
+  speakers: string[]
+  text: string
+  score: number
+  utteranceStart: number
+  utteranceEnd: number
+}
+
+export type ChatResponse = {
+  answer: string
+  citations: Citation[]
+  grounded: boolean
+  notFound: boolean
+  standaloneQuestion: string
+  trace: {
+    retrievalMs: number
+    llmMs: number
+    totalMs: number
+    chunksConsidered: number
+  }
+}
