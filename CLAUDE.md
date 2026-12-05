@@ -112,7 +112,32 @@ src/
 - Mock mode: `VITE_USE_MOCK=true` uses `api/mock/` (same function signatures as the real API).
 
 ## Backend rules (`backend/`)
-To be added when we start the backend.
+Python 3.12 · FastAPI · Pydantic v2 · pytest · ruff
+Commands (from backend/, venv active): `uvicorn app.main:app --reload` · `pytest` · `ruff check .` · `ruff format .`
+
+Structure – use exactly this:
+```
+backend/
+├── app/
+│   ├── main.py          # app factory: CORS, error handlers, routers
+│   ├── config.py        # all settings from env (pydantic-settings)
+│   ├── logging.py       # JSON logs with request id
+│   ├── schemas.py       # API models (camelCase JSON), match the API contract
+│   ├── api/             # thin routers: health.py, meetings.py, chat.py, errors.py
+│   ├── ingest/          # parser.py, chunker.py (pure functions, no I/O)
+│   ├── rag/             # embeddings.py, vector_store.py, llm.py, prompts.py, guardrails.py, pipeline.py
+│   └── db/              # repository.py (SQLite: meetings, utterances, insights)
+├── tests/
+├── requirements.txt
+└── .env.example
+```
+- Routers are thin: validate input, call a service, return a schema. No business logic in routes.
+- ingest/ and rag/ never import FastAPI.
+- Every external call (Gemini, embeddings) goes through one module, so it can be faked in tests.
+- Tests never call Gemini or download models: use fakes.
+- Type hints everywhere; ruff must pass.
+- Errors always return the envelope `{ "error": { "code", "message" } }`.
+- All prompts live in rag/prompts.py.
 
 ## Git
 - Small commits: `type(scope): summary` (feat, fix, refactor, test, docs, chore · frontend, backend, docs, infra).

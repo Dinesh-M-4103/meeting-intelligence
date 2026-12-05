@@ -68,3 +68,28 @@ Short log of technical decisions: what / why / alternatives / limits.
 ### Test tooling
 - **What:** Vitest + React Testing Library + jsdom. `@testing-library/dom` is installed too because Testing Library requires it as a peer dependency. Tests use `fireEvent` instead of `@testing-library/user-event`, and plain assertions instead of `jest-dom`, to avoid two more packages.
 - **Limits:** `fireEvent` does not simulate real typing or focus movement.
+
+## Backend
+
+### FastAPI with a `create_app()` factory
+- **What:** `app/main.py` builds the app in `create_app(settings)` and also exposes `app = create_app()` for `uvicorn app.main:app`. Routers live under `/api`.
+- **Why:** tests can build an app with their own settings and extra routes; FastAPI gives typed request/response models and the Pydantic v2 schemas the API contract needs.
+- **Alternatives:** Flask (no built-in validation or typing), Django (too heavy), a global app only (harder to test).
+- **Limits:** importing `app.main` reads the settings and configures logging, so keep module-level work there small.
+
+### Settings with pydantic-settings
+- **What:** one `Settings` class in `app/config.py`, read from environment variables or `backend/.env`, cached by `get_settings()`. The Gemini key is a `SecretStr`; `CORS_ORIGINS` is a comma-separated list; invalid values (for example `MIN_RELEVANCE=1.5`) stop startup.
+- **Why:** typed, validated config with every variable documented once in `.env.example`.
+- **Alternatives:** `os.environ` calls spread through the code (no validation); python-dotenv alone.
+- **Limits:** the chunk settings (`CHUNK_MAX_CHARS`, `CHUNK_OVERLAP_TURNS`) and defaults (`TOP_K=6`, `MIN_RELEVANCE=0.3`, `GEMINI_MODEL=gemini-2.5-flash`) are first guesses to tune once chunking and retrieval exist.
+
+### JSON logs with a request id
+- **What:** one JSON object per line (`ts`, `level`, `msg`, `request_id`, extra fields). A small ASGI middleware sets `X-Request-ID` (it keeps a safe client-sent id, otherwise makes one) and logs method, path, status and duration. Uvicorn's own logs go through the same formatter.
+- **Why:** easy to read in a terminal today and easy to search or ship to a log tool later; one id ties together every line of a request, including a stack trace.
+- **Alternatives:** plain-text logs (harder to filter); `structlog` or `python-json-logger` (a new dependency for a 40-line formatter).
+- **Limits:** no log rotation or log shipping; the query string is not logged, on purpose.
+
+### One error shape for every failure
+- **What:** `AppError(code, message, status)` plus handlers for HTTP errors (unknown route, wrong method), validation errors and unexpected exceptions; all return `{ "error": { "code", "message" } }`. Unexpected errors log the stack trace and return a generic message.
+- **Why:** the frontend handles one shape, and internal details never reach the client.
+- **Limits:** validation errors report only the first problem.
