@@ -111,6 +111,9 @@ def to_meeting_detail(
         duration_s=record.duration_s,
         speakers=record.speakers,
         utterance_count=record.utterance_count,
+        decision_count=len(insights.decisions),
+        action_item_count=len(insights.action_items),
+        risk_count=len(insights.risks),
         utterances=[UtteranceOut(**vars(u)) for u in utterances],
         insights=insights,
     )

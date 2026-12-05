@@ -21,6 +21,9 @@ const meeting: Meeting = {
   durationS: 600,
   speakers: ['Priya'],
   utteranceCount: 3,
+  decisionCount: 1,
+  actionItemCount: 2,
+  riskCount: 0,
 }
 
 function Where() {

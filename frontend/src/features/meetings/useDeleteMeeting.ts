@@ -2,11 +2,16 @@ import { useCallback, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getErrorMessage, type Meeting } from '@/api'
 import { useToast } from '@/components/ui/useToast'
+import { useResetConversation } from '@/features/chat/useChat'
 import { useMeetings } from '@/features/meetings/useMeetings'
 
-/** State for the delete-with-confirm flow of one meeting. Leaves the page if the open meeting is deleted. */
+/**
+ * State for the delete-with-confirm flow of one meeting. The meeting's conversation is removed with it,
+ * and the page is left if the open meeting is deleted.
+ */
 export function useDeleteMeeting(meeting: Meeting) {
   const { remove } = useMeetings()
+  const resetConversation = useResetConversation()
   const { showToast } = useToast()
   const navigate = useNavigate()
   const { id: openId } = useParams()
@@ -19,6 +24,7 @@ export function useDeleteMeeting(meeting: Meeting) {
     setDeleting(true)
     try {
       await remove(meeting.id)
+      resetConversation(meeting.id)
       showToast(`"${meeting.title}" deleted`, 'success')
       setConfirming(false)
       if (openId === meeting.id) void navigate('/')
@@ -27,7 +33,7 @@ export function useDeleteMeeting(meeting: Meeting) {
     } finally {
       setDeleting(false)
     }
-  }, [meeting, remove, showToast, navigate, openId])
+  }, [meeting, remove, resetConversation, showToast, navigate, openId])
 
   return { confirming, deleting, ask: () => setConfirming(true), cancel, confirm }
 }

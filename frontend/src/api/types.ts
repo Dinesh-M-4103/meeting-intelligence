@@ -10,6 +10,10 @@ export type Meeting = {
   durationS: number
   speakers: string[]
   utteranceCount: number
+  /** Counted by the backend in the list query; 0 when the meeting has no insights. */
+  decisionCount: number
+  actionItemCount: number
+  riskCount: number
 }
 
 export type Utterance = { idx: number; speaker: string; startS: number; text: string }

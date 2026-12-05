@@ -13,7 +13,10 @@ from app.rag.llm import LLMResult
 from app.rag.pipeline import RagDeps
 
 QUESTION = "Who writes up the Postgres 16 upgrade and the rollback plan?"
-MEETING_KEYS = {"id", "title", "createdAt", "durationS", "speakers", "utteranceCount"}
+MEETING_KEYS = {
+    "id", "title", "createdAt", "durationS", "speakers", "utteranceCount",
+    "decisionCount", "actionItemCount", "riskCount",
+}  # fmt: skip
 DETAIL_KEYS = MEETING_KEYS | {"utterances", "insights"}
 INSIGHT_KEYS = {"summary", "decisions", "actionItems", "risks", "topics"}
 
@@ -366,3 +369,20 @@ def test_routes_answer_503_before_the_services_exist(settings: Settings) -> None
 
     _assert_error(api.get("/api/meetings"), 503, "not_ready")
     _assert_error(_chat(api), 503, "not_ready")
+
+
+def test_list_and_detail_report_the_same_insight_counts(api: TestClient, sprint_text: str) -> None:
+    uploaded = _upload(api, sprint_text).json()
+    insights = uploaded["insights"]
+    expected = {
+        "decisionCount": len(insights["decisions"]),
+        "actionItemCount": len(insights["actionItems"]),
+        "riskCount": len(insights["risks"]),
+    }
+
+    listed = api.get("/api/meetings").json()[0]
+    detail = api.get(f"/api/meetings/{uploaded['id']}").json()
+
+    assert expected["decisionCount"] > 0 and expected["actionItemCount"] > 0
+    for body in (uploaded, listed, detail):
+        assert {key: body[key] for key in expected} == expected

@@ -233,11 +233,23 @@ Short log of technical decisions: what / why / alternatives / limits.
 ## Home / Ask / Meeting routes and collapsible sidebar
 - **What:** `/` is a Home page that is always reachable (welcome screen when empty, otherwise meeting cards); `/ask` is the chat over all meetings; `/meetings/:id` is the meeting workspace and starts with the sidebar collapsed. The sidebar choice is saved in localStorage (every access wrapped in try/catch). The chat state lives above the router, so the conversation survives navigation.
 - **Why:** the old "/" switched between welcome and workspace depending on data, so it could not be reached once meetings existed.
-- **Alternatives:** the decision/action/risk counts on the cards come from one `GET /api/meetings/:id` per card instead of adding counts to `Meeting` (a contract change I did not want to make unasked). Later: add the three counts to the list endpoint and drop the extra requests.
-- **Limits:** N extra requests when Home opens (fine for a few meetings); a card without loaded insights simply shows no counts.
+- **Alternatives:** the cards first fetched each meeting for its counts (N+1 requests); that was replaced, see "Insight counts on the meeting list" below.
+- **Limits:** none known beyond the browser-only checks.
 
 ## Citation tooltip, chat actions, insights extras
 - **What:** the citation tooltip is rendered in a portal with `position: fixed` and placed from the chip's bounding box (above, flips below, kept 8px inside the viewport; recalculated on scroll/resize). It opens on hover and focus and Esc closes it. Copy, "New chat" (confirm above 2 messages) and the "/" shortcut are small additions to the chat. "Copy as Markdown" and the speaker talk-time bars are computed in the browser from data we already have (no LLM).
 - **Why:** an absolutely positioned tooltip is clipped by any panel with `overflow`, and these actions are cheap quality-of-life features.
 - **Alternatives:** a tooltip/popover library (new dependency, not allowed); the CSS Anchor Positioning API (not available in every browser yet). The tooltip position is set with `element.style` from a layout effect because it depends on measurements; there is no inline `style` prop in the JSX.
 - **Limits:** talk time is share of words, not of speaking time (the transcript has no end times); percentages are rounded and can add up to 99 or 101.
+
+## Insight counts on the meeting list (N+1 avoided)
+- **What:** `Meeting` (and so `MeetingDetail`) now has `decisionCount`, `actionItemCount` and `riskCount`. The repository reads them in the same query that lists the meetings: a LEFT JOIN on the stored insights JSON and SQLite's `json_array_length`, with 0 for a meeting that has no insights or no such list. The Home cards use them and no longer fetch each meeting.
+- **Why:** opening Home with N meetings made N extra requests, each one loading a whole transcript just to count three lists.
+- **Alternatives:** store the counts in their own columns (needs a migration and two places to keep in sync); count in Python after loading every insights row (still reads every JSON, only saves the requests). Counting in SQL keeps the insights table as the single source.
+- **Limits:** relies on the SQLite JSON functions (built in since 3.38 and in the Python 3.12 build used here) and on the stored camelCase keys (`decisions`, `actionItems`, `risks`); a test covers both.
+
+## Conversations per scope
+- **What:** the chat keeps a separate conversation for "all meetings" and for each meeting id, in one provider above the router. Switching meetings shows that meeting's own conversation; the history sent with a question (last 4 turns) comes only from the current scope; "New chat" clears only the current scope; deleting a meeting removes its conversation, and an answer that arrives after a reset is dropped. Each scope waits for its own answer, so two scopes can be loading at once.
+- **Why:** one shared thread showed meeting A's messages under meeting B and sent them to the backend as history for B's questions.
+- **Alternatives:** clear the chat on every navigation (loses the conversation when you open a citation); label each message with its meeting (still mixes history).
+- **Limits:** conversations live in memory only, so a page reload clears them all; a scope that is never reset or deleted keeps its messages until reload.

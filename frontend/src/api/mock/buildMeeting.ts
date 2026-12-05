@@ -1,3 +1,4 @@
+import { insightCounts } from '@/api/mock/insightCounts'
 import { SAMPLE_TRANSCRIPTS } from '@/api/samples'
 import type { Insights, MeetingDetail, Utterance } from '@/api/types'
 import { SAMPLE_META } from '@/api/mock/sampleInsights'
@@ -31,6 +32,7 @@ export function buildMeeting(fileName: string, text: string, utterances: Utteran
   const meta = sample ? SAMPLE_META[sample.fileName] : undefined
   const title = meta?.title ?? titleFromFileName(fileName)
   const speakers = [...new Set(utterances.map((u) => u.speaker))]
+  const insights = meta?.insights ?? placeholderInsights(title, speakers)
   return {
     id: `m-${crypto.randomUUID().slice(0, 8)}`,
     title,
@@ -38,7 +40,8 @@ export function buildMeeting(fileName: string, text: string, utterances: Utteran
     durationS: estimateDuration(utterances),
     speakers,
     utteranceCount: utterances.length,
+    ...insightCounts(insights),
     utterances,
-    insights: meta?.insights ?? placeholderInsights(title, speakers),
+    insights,
   }
 }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { Meeting } from '@/api'
 import { MeetingCard } from '@/features/meetings/MeetingCard'
@@ -13,13 +13,16 @@ const meeting: Meeting = {
   durationS: 3900,
   speakers: ['Ana'],
   utteranceCount: 3,
+  decisionCount: 2,
+  actionItemCount: 3,
+  riskCount: 0,
 }
 
-function renderCard() {
+function renderCard(overrides: Partial<Meeting> = {}) {
   render(
     <MemoryRouter>
       <ul>
-        <MeetingCard meeting={meeting} />
+        <MeetingCard meeting={{ ...meeting, ...overrides }} />
       </ul>
     </MemoryRouter>,
   )
@@ -27,35 +30,27 @@ function renderCard() {
 }
 
 describe('MeetingCard', () => {
-  it('formats the duration as hours and minutes', () => {
-    getMeeting.mockReturnValue(new Promise(() => undefined))
-
-    expect(renderCard().textContent).toContain('1 h 5 min')
+  beforeEach(() => {
+    getMeeting.mockReset()
   })
 
-  it('uses singular words for a count of one', async () => {
-    getMeeting.mockResolvedValue({
-      ...meeting,
-      utterances: [],
-      insights: {
-        summary: '',
-        decisions: [{ text: 'a', timestamp: null, speaker: null }],
-        actionItems: [{ task: 'b', owner: null, due: null, timestamp: null }],
-        risks: [{ text: 'c', speaker: null, timestamp: null }],
-        topics: [],
-      },
-    })
+  it('shows the duration as hours and minutes and the counts that came with the meeting', () => {
     const card = renderCard()
 
-    await waitFor(() => expect(card.textContent).toContain('1 decision · 1 action item · 1 risk'))
-  })
-
-  it('still links to the meeting, without counts, when its insights cannot be loaded', async () => {
-    getMeeting.mockRejectedValue(new Error('boom'))
-    const card = renderCard()
-
-    await waitFor(() => expect(getMeeting).toHaveBeenCalled())
     expect(card.getAttribute('href')).toBe('/meetings/m-1')
-    expect(card.textContent).not.toContain('decision')
+    expect(card.textContent).toContain('1 h 5 min')
+    expect(card.textContent).toContain('2 decisions · 3 action items · 0 risks')
+  })
+
+  it('uses singular words for a count of one', () => {
+    const card = renderCard({ decisionCount: 1, actionItemCount: 1, riskCount: 1 })
+
+    expect(card.textContent).toContain('1 decision · 1 action item · 1 risk')
+  })
+
+  it('never fetches the meeting: the counts are on the list', () => {
+    renderCard()
+
+    expect(getMeeting).not.toHaveBeenCalled()
   })
 })

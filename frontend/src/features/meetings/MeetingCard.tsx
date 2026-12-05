@@ -1,8 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { Meeting } from '@/api'
-import { Skeleton } from '@/components/ui/Skeleton'
 import { AvatarStack } from '@/features/meetings/AvatarStack'
-import { useMeeting } from '@/features/meetings/useMeeting'
 import { formatDuration } from '@/lib/formatDuration'
 import { relativeDate } from '@/lib/relativeDate'
 
@@ -12,11 +10,8 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`
 }
 
-/** One meeting on the home page. The insight counts are read from the meeting's own insights. */
+/** One meeting on the home page. The counts come with the meeting list. */
 export function MeetingCard({ meeting }: MeetingCardProps) {
-  const { status, meeting: detail } = useMeeting(meeting.id)
-  const insights = detail?.insights
-
   return (
     <li>
       <Link
@@ -28,14 +23,11 @@ export function MeetingCard({ meeting }: MeetingCardProps) {
           {relativeDate(meeting.createdAt)} · {formatDuration(meeting.durationS)}
         </span>
         <AvatarStack names={meeting.speakers} />
-        {status === 'loading' && <Skeleton className="h-3 w-3/4" />}
-        {insights && (
-          <span className="text-xs text-zinc-500 dark:text-zinc-400">
-            {plural(insights.decisions.length, 'decision', 'decisions')} ·{' '}
-            {plural(insights.actionItems.length, 'action item', 'action items')} ·{' '}
-            {plural(insights.risks.length, 'risk', 'risks')}
-          </span>
-        )}
+        <span className="text-xs text-zinc-500 dark:text-zinc-400">
+          {plural(meeting.decisionCount, 'decision', 'decisions')} ·{' '}
+          {plural(meeting.actionItemCount, 'action item', 'action items')} ·{' '}
+          {plural(meeting.riskCount, 'risk', 'risks')}
+        </span>
       </Link>
     </li>
   )

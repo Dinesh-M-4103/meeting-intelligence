@@ -52,6 +52,9 @@ class Meeting(CamelModel):
     duration_s: int
     speakers: list[str]
     utterance_count: int
+    decision_count: int
+    action_item_count: int
+    risk_count: int
 
 
 class Utterance(CamelModel):

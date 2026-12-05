@@ -48,7 +48,9 @@ Question: rewrite follow-up into standalone question → embed → Chroma top-k
 JSON is camelCase. Errors: `{ "error": { "code": string, "message": string } }`.
 ```ts
 type Meeting = { id: string; title: string; createdAt: string; durationS: number;
-                 speakers: string[]; utteranceCount: number };
+                 speakers: string[]; utteranceCount: number;
+                 decisionCount: number; actionItemCount: number; riskCount: number };
+// the three counts are computed by the backend in the list query (0 when a meeting has no insights)
 type Utterance = { idx: number; speaker: string; startS: number; text: string };
 type Decision = { text: string; timestamp: string | null; speaker: string | null };
 type ActionItem = { task: string; owner: string | null; due: string | null; timestamp: string | null };
