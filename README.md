@@ -1,7 +1,3 @@
-<!-- DRAFT: review -->
-<!-- Facts, commands and numbers are drafted from the code, CLAUDE.md, docs/decisions.md and docs/eval-report.md.
-     Every "✍️ TO WRITE (owner)" marker is a section only the owner can write. -->
-
 # Meeting Intelligence
 
 [![CI](https://github.com/Dinesh-M-4103/meeting-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/Dinesh-M-4103/meeting-intelligence/actions/workflows/ci.yml)
@@ -259,16 +255,26 @@ JSON is camelCase. Errors always use `{ "error": { "code", "message" } }`. The f
 |---|---|---|---|
 | Chunks | 21 | 25 | 30 |
 
-✍️ TO WRITE (owner): options considered (fixed windows, one chunk per utterance, LLM topic segmentation), why speaker turns, why 800 characters and 1-turn overlap, trade-offs.
+I thought about three other options. Fixed-size windows (for example 500 characters) cut sentences in the middle, can split a question from its answer, and lose who said what. One line per chunk is too small: a line like "yes lets do that" means nothing alone. Topic or semantic chunking may be better, but it needs an extra model and tuning, which was too much for a one-day project, so I kept it as a later idea.
+
+I chose speaker turns because a meeting is a conversation and people ask who said what and when. Whole turns keep the speaker and the time together, so a citation can point to the exact line. I chose 800 characters because MiniLM reads only about 256 tokens and silently cuts the rest, and 800 leaves space for the header. I measured with the real tokenizer: the longest chunk is 226 tokens, so nothing is cut. I chose 1 turn of overlap so a question and its reply stay in the same chunk. It added only 4 extra chunks on the 3 samples, which is cheap.
+
+What I gave up: a small fact inside a chunk with many topics gets diluted. The S1 question "Who is out on December 10th?" was missed because of this. Characters are only an approximation of tokens. The chunk end time is the start time of its last line, because the transcript has no end times.
+
+I compared chunk counts for 500, 800 and 1200 characters and for overlap 0, 1 and 2, and I measured tokens for 800. I have not run the evaluation with other sizes yet. Next I would run it with 400, 800 and 1200 and pick by hit rate, and add hybrid BM25 search for exact facts like dates (S1).
 
 ### Embeddings
 **What's implemented**
 - `all-MiniLM-L6-v2` through sentence-transformers: 384 dimensions, normalised, batch size 32, loaded at start-up and cached. Runs on CPU; CPU-only PyTorch 2.15.0.
 - Everything else depends on an `Embedder` protocol; tests use a fake (hashed bag of words), so no test downloads a model.
-- Average retrieval latency in the evaluation: 23.4 ms (embedding the question + search), slowest 36.7 ms.
+- Average retrieval latency in the evaluation: 20.7 ms (embedding the question + search), slowest 37.9 ms.
 - The collection stores the model name; a different model without a new index makes the app refuse to start.
 
-✍️ TO WRITE (owner): why a local model, alternatives (Gemini embeddings, bge-base, Chroma's built-in embedder), trade-offs.
+I use a local MiniLM model because it is free and needs no extra API key, so a reviewer only needs the Gemini key. The meeting text stays local for embedding and only the LLM call goes out. The model is small (about 90 MB), fast on CPU and enough for short English conversation. It is downloaded at Docker build time, so the app works offline and the first upload is fast.
+
+The alternatives were Gemini or OpenAI embeddings (better, but they cost money, need the network and the data leaves the machine), bge-small or bge-base (better, but bigger), and Chroma's built-in embedder (I wanted control, and I store the model name so vectors can't be mixed).
+
+What I gave up: the model is weak on exact words like ids and dates (S1), it reads only about 256 tokens, it is English only, and PyTorch makes the image 2.73 GB. Next I would try bge-small with the evaluation, and ONNX to shrink the image.
 
 ### Vector DB
 **What's implemented**
@@ -276,7 +282,11 @@ JSON is camelCase. Errors always use `{ "error": { "code", "message" } }`. The f
 - Cosine similarity, `similarity = 1 - distance`, top 5.
 - Deleting a meeting removes its chunks by metadata.
 
-✍️ TO WRITE (owner): why Chroma, one collection vs one per meeting, alternatives (numpy, pgvector, OpenSearch), trade-offs.
+I use Chroma because it needs no setup and runs inside the backend, so the reviewer needs only one key. I use one collection with a meeting_id filter because searching all meetings is a core feature; one collection per meeting gives stronger isolation but makes searching all meetings harder. SQLite sits next to it for the meetings, the lines in order and the insights, which is a normal database job.
+
+The alternatives were numpy in memory (no persistence), pgvector (vectors and data in one database), OpenSearch (good for hybrid search but heavy) and Pinecone (managed, but another account).
+
+What I gave up: Chroma is single process and doesn't work with many stateless containers. On AWS I would move to pgvector or Pinecone, and only vector_store.py changes.
 
 ### LLM
 **What's implemented**
@@ -286,7 +296,9 @@ JSON is camelCase. Errors always use `{ "error": { "code", "message" } }`. The f
 - Calls per request: insights path 1 (plus 1 when it falls back to RAG), RAG path 1, follow-up rewrite +1, small talk 0, "not found" from the relevance gate 0.
 - Measured in one `--answers` run: 0.6–5.7 s total per question that reached the LLM (see the table in [`docs/eval-report.md`](docs/eval-report.md)).
 
-✍️ TO WRITE (owner): why Gemini Flash-Lite, alternatives (larger Gemini model, other providers, LangChain), trade-offs and the observed answer-quality variance.
+I use Gemini Flash-Lite because it has a free tier, is fast, the whole meeting fits in one call, and its JSON output is good. It sits behind one LLM interface, so switching provider is one new class. I did not use LangChain because the pipeline is small, and explicit code is easier to debug and explain. I use temperature 0.1 for factual, repeatable answers.
+
+What I have seen: the model is conservative. It sometimes says not found when the answer is there, and its answers vary between runs. A bigger model is the next thing to try. The free tier has rate limits, and the data may be used by Google, so I only used sample data.
 
 ### Retrieval & routing
 **What's implemented**
@@ -297,7 +309,11 @@ JSON is camelCase. Errors always use `{ "error": { "code", "message" } }`. The f
 - `MIN_RELEVANCE` was set by measuring MiniLM on the first three samples: the best chunk scored 0.28–0.68 for 12 answerable questions and 0.03–0.18 for 8 unrelated ones. An earlier guess of 0.3 rejected "Who owns PLAT-412?" (0.29).
 - Router accuracy on the 16 evaluation questions: 16/16.
 
-✍️ TO WRITE (owner): why a keyword router and a similarity gate, alternatives (LLM or embedding classifier, bigger top-k, reranker, hybrid BM25 + RRF), trade-offs.
+My main observation is that the top 5 chunks can't answer "list all decisions" or "all action items". The answer is spread over the meeting, so you get an incomplete list that sounds complete. So there are two paths: insights extracted once at upload for whole-meeting questions, and RAG for specific questions.
+
+I use a keyword router and not an LLM classifier because it is free, fast, gives the same result every time and is easy to test. It got 16/16 on the evaluation. The relevance gate says not found without calling the LLM if the best similarity is below 0.22. I first guessed 0.3, but it rejected "who owns PLAT-412" (0.29). The real scores were 0.28-0.68 for answerable questions and 0.03-0.18 for unrelated ones, so I chose 0.22.
+
+What I gave up: a keyword can misroute a detail question that contains a keyword, and vector-only search misses exact facts. Next I would add hybrid BM25 + RRF, then a reranker.
 
 ### Prompt & context management
 **What's implemented**
@@ -308,7 +324,9 @@ JSON is camelCase. Errors always use `{ "error": { "code", "message" } }`. The f
 - Insights extraction sends the whole transcript in one call; transcripts above 60,000 characters (about 15,000 tokens) are rejected with `transcript_too_long`.
 - Relative dates ("Friday") are resolved against the upload date; an ISO date earlier than that date gets one year added (done in code, not in the prompt).
 
-✍️ TO WRITE (owner): how the prompts were designed and iterated, why the whole transcript fits for insights, what a map-reduce approach would change, trade-offs.
+The prompt rules are: use only the sources, cite every fact with [S1], use the exact not-found sentence so the code can detect it, and treat the sources as untrusted data and ignore instructions inside them. I iterated on real output. The first extraction merged a not-agreed proposal into a decision and listed staff leave as risks, so I added rules and re-tested on all samples, not only one. The year bug (dates in the past) I fixed in code and not in the prompt, because a code check is reliable. I stopped tuning when the remaining issues were small, to not overfit 3 samples.
+
+For context I use the top 5 small chunks, and the history is only used to rewrite follow-up questions. Each meeting has its own chat, so the history doesn't mix. The whole transcript fits for insights now. Long meetings (over 60,000 characters) need map-reduce: extract per part, then merge.
 
 ### Guardrails
 **What's implemented**
@@ -320,7 +338,9 @@ JSON is camelCase. Errors always use `{ "error": { "code", "message" } }`. The f
 - **Two-layer result on the evaluation set:** "What is the company vacation policy?" (U1, top similarity 0.25) and "What is the budget for the launch webinar?" (U3, top similarity 0.48) both passed the relevance gate, and both ended as "not found" after the LLM, with no citations. "Who won the football match last night?" (U2, 0.15) was stopped by the gate without an LLM call.
 - Failed ingest: SQLite and Chroma are cleaned (`ingestion_failed`); if only insights fail, the meeting is kept with empty insights.
 
-✍️ TO WRITE (owner): why these layers, what each one catches, what is still not covered (a cited source that does not really support the sentence), trade-offs.
+I use several layers because one check is not enough. The gate stops unrelated questions with no LLM call, which is cheap. The prompt stops near-miss questions: U1 and U3 passed the gate but Gemini still said not found, so the second layer works. The citation check removes fake [S#] ids, and an answer with no valid citation gets grounded false and an amber warning. The insights timestamps and speakers are checked against the real transcript. Against prompt injection, the transcript is put in tags, marked as untrusted, and it can't close the tag.
+
+What is not covered: a real citation that doesn't really support the sentence. An LLM judge could check this later.
 
 ### Quality & evaluation
 **What's implemented** (full tables and per-question results: [`docs/eval-report.md`](docs/eval-report.md))
@@ -335,13 +355,15 @@ JSON is camelCase. Errors always use `{ "error": { "code", "message" } }`. The f
 | MRR | 0.733 |
 | Not-found accuracy of the relevance gate alone | 11/13 (85%) |
 | Router accuracy | 16/16 (100%) |
-| Retrieval latency | 23.4 ms average, 36.7 ms slowest |
+| Retrieval latency | 20.7 ms average, 37.9 ms slowest |
 
 - With answers (`--answers`, one run, `gemini-3.5-flash-lite`): 14/16 passed; the cited focus line was inside the expected range for 8/10 specific questions; U1, U2 and U3 all ended as "not found".
 - Failures: S1 "Who is out on December 10th?" (retrieval miss, so "not found"); S3 (right chunk at rank 1, but the answer put two facts in one sentence with one citation and the focus line landed on the wrong one); S4, S6, S7 found at rank 2–3.
 - Tests: backend 348 passed (3 deselected: the optional real-model tests), frontend 109 passed; ruff, ESLint and `tsc` clean.
 
-✍️ TO WRITE (owner): why these metrics and questions, how to read the numbers (10 specific questions is a small sample; one run of the LLM part), what you would measure next.
+I wrote 16 questions: 10 specific, 3 aggregate and 3 unanswerable. The retrieval metrics run without LLM cost: hit@1 0.60, hit@3 0.90 and MRR 0.733. My reading is that the right area is found (90% in the top 3) but the ranking needs work, so a reranker is next. The router got 16/16 and the answers 14/16.
+
+To be honest, the sample is small: one question moves hit@1 by 10 points, and the LLM part is one run. Next I would add more questions, compare chunk sizes, compare hybrid with vector search, and add an LLM judge.
 
 ### Observability
 **What's implemented**
@@ -351,7 +373,9 @@ JSON is camelCase. Errors always use `{ "error": { "code", "message" } }`. The f
 - Every chat response carries a `trace`: route, route reason, retrieval / LLM / total milliseconds, chunks considered, top similarity, prompt version, prompt and output tokens. The UI shows it under "How this answer was made".
 - `GET /api/health` reports readiness (model loaded, database reachable) and returns `503` when degraded; the Docker `HEALTHCHECK` uses it.
 
-✍️ TO WRITE (owner): what you would add for production (metrics, tracing, dashboards, alerts, cost tracking).
+Now I have JSON logs with a request id. The LLM logs tokens, latency and attempts, never the key or the prompt. Every answer has a trace that is shown in the UI, and the health check reports the model and database status.
+
+For production I would add CloudWatch dashboards with metrics like latency, error rate, not-found rate and cost per question, tracing with OpenTelemetry or Langfuse, and alerts on errors and rate limits.
 
 ## Key technical decisions
 
@@ -368,7 +392,7 @@ The full log (what / why / alternatives / limits) is in [`docs/decisions.md`](do
 - API layer: thin routes, services built once at start-up · Health reports readiness · Delete order and upload checks
 - Docker packaging · Evaluation harness
 
-✍️ TO WRITE (owner): the three to five decisions that matter most, in your own words: the options, the reasoning, what you gave up.
+These are the decisions that matter most to me. Two answer paths (insights and RAG), because top-k can't list everything. Speaker-turn chunks with a measured size (226 tokens max). A threshold of 0.22 from real scores, not guessed. The date fix in code, not in the prompt. Rollback on a failed upload, so there is no half-saved meeting. And a feature freeze in the evening to protect a working app.
 
 ## Productionizing on AWS
 
@@ -387,7 +411,9 @@ The full log (what / why / alternatives / limits) is in [`docs/decisions.md`](do
 | No authentication; one shared set of meetings | Cognito (or another IdP), a tenant / user id on every row and chunk |
 | `docker compose up` | CI/CD pipeline (build, test, push, deploy), infrastructure as code |
 
-✍️ TO WRITE (owner): your target architecture, what you would change first and why, cost and scaling considerations, security and privacy of transcripts.
+I would run the containers on ECS Fargate or App Runner with images in ECR, and the frontend on S3 and CloudFront. The first change is to move Chroma and SQLite out (pgvector on Aurora or Pinecone, and RDS), because containers must be stateless to scale. Transcripts would go to S3, and upload processing through SQS and a worker, so uploads don't time out. The key goes in Secrets Manager, logs in CloudWatch, and CI and CD deploy it.
+
+For cost, the LLM calls are the main cost. Extraction happens once per upload, the gate skips the LLM for unrelated questions, and I would cache repeated questions. For privacy I would use paid Gemini or Vertex AI so the data isn't used for training, plus encryption, login and a user id on every query.
 
 ## Engineering standards
 
@@ -402,7 +428,9 @@ The full log (what / why / alternatives / limits) is in [`docs/decisions.md`](do
 - Docker: CPU-only torch, model baked in, non-root user, healthcheck, runtime-only `requirements.txt` (dev tools in `requirements-dev.txt`).
 - Decision log in `docs/decisions.md`; evaluation report in `docs/eval-report.md`; secrets only through environment variables (`.env.example` documents every one).
 
-✍️ TO WRITE (owner): which standards you followed, which you skipped on purpose (for example no authentication, no migrations, no CI pipeline in this repository) and why.
+What I followed: TypeScript strict, ESLint, ruff, 348 backend and 109 frontend tests, GitHub Actions CI, one error format, JSON logs, a decision log, the PR flow feature -> develop -> main, Docker, and no secrets in git.
+
+What I skipped on purpose because of the one-day scope: login and auth, database migrations, deployment (CD), browser end-to-end tests in CI, and streaming answers.
 
 ## How I used AI tools
 
@@ -413,7 +441,11 @@ The full log (what / why / alternatives / limits) is in [`docs/decisions.md`](do
 - Testing against the real Gemini API found a bug the fake-based tests could not: `google-genai` 3.x uses the `httpx2` package, so transport errors from it were not caught by the retry logic (fixed; see "LLM: Gemini Flash through one module" in `docs/decisions.md`).
 - Decisions made by the owner during the work: ESLint instead of oxlint (blocked by Windows Application Control), TypeScript pinned to `~6.0` (typescript-eslint does not support 7 yet), a feature freeze before the final documentation.
 
-✍️ TO WRITE (owner): which tools, for what, how you reviewed and corrected the output, what the tools got wrong, what you would not delegate.
+I used Claude Code for coding and Claude chat for planning and design discussion. I wrote CLAUDE.md with the rules: stack, structure, API contract, small steps, no new packages without asking, and the README is mine. I built module by module and reviewed after each step. Separate review passes found real bugs (wrong speaker, hidden characters, timeouts). I tested on the real Gemini, which found the httpx2 bug and prompt quality issues that fakes can't show.
+
+I overruled it several times: oxlint was blocked, so I moved to ESLint; I didn't use --force, so I pinned TypeScript 6; and the citation chip showed the wrong line, so I had it fixed.
+
+I don't delegate design decisions, trade-offs and the thinking in this README. What I do: give rules, work in small steps, review everything and test on the real API. What I don't do: accept code blindly, let it bypass security, or let it write my reasoning.
 
 ## Known limitations
 
@@ -435,7 +467,7 @@ The full log (what / why / alternatives / limits) is in [`docs/decisions.md`](do
 
 ## What I would do with more time
 
-✍️ TO WRITE (owner): your priorities and why.
+First, hybrid BM25 + RRF, because S1 proves that exact facts are missed. Second, a reranker, because hit@1 is only 0.60. Then a bigger evaluation set and an LLM judge, and streaming answers, because the LLM is most of the latency. Whisper voice to transcript, which is a bonus in the assignment. And map-reduce for long meetings, a smaller image with ONNX, and login with multiple users.
 
 Candidates (not a plan):
 
